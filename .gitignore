@@ -16,6 +16,8 @@ build/
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
+**/dist/
+**/node_modules/
 
 ### Eclipse ###
 .apt_generated
