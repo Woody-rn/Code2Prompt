@@ -4,6 +4,7 @@ const MAX_FILES_PER_MESSAGE = 10;
 
 let allParts = [];
 let projectName = 'code2prompt';
+let systemPrompt = '';
 let currentPart = 0;
 let isSending = false;
 let isBusy = false;
@@ -85,7 +86,7 @@ const PlatformAdapter = {
             } else {
                 el.value = text;
             }
-            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('input', {bubbles: true}));
             return;
         }
 
@@ -97,9 +98,9 @@ const PlatformAdapter = {
             } else {
                 el.value = text;
             }
-            el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
-            el.dispatchEvent(new Event('change', { bubbles: true }));
-            el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+            el.dispatchEvent(new InputEvent('input', {bubbles: true, inputType: 'insertText', data: text}));
+            el.dispatchEvent(new Event('change', {bubbles: true}));
+            el.dispatchEvent(new KeyboardEvent('keyup', {bubbles: true}));
         } else {
             el.textContent = text;
             el.dispatchEvent(new InputEvent('input', {
@@ -147,8 +148,8 @@ const PlatformAdapter = {
         if (fileInput) {
             try {
                 fileInput.files = dt.files;
-                fileInput.dispatchEvent(new Event('change', { bubbles: true }));
-                fileInput.dispatchEvent(new Event('input', { bubbles: true }));
+                fileInput.dispatchEvent(new Event('change', {bubbles: true}));
+                fileInput.dispatchEvent(new Event('input', {bubbles: true}));
                 console.log(`📎 Code2Prompt [${this.getName()}]: attached ${files.length} file(s) via <input type="file">`);
                 return true;
             } catch (e) {
@@ -412,14 +413,15 @@ function sanitizeFileName(name) {
 }
 
 function getExpectedFileNames() {
-    const base = sanitizeFileName(projectName);
-    return allParts.map((part, idx) => part.filename || part.fileName || `${base}_part${idx + 1}.txt`);
+    return getAllAttachableItems().map(item => item.filename);
 }
 
+
 async function syncFromServer() {
-    const [projData, firstPart] = await Promise.all([
-        apiRequest('/project').catch(() => ({ name: 'Code2Prompt' })),
-        apiRequest('/context/parts', { id: 0 })
+    const [projData, promptData, firstPart] = await Promise.all([
+        apiRequest('/project').catch(() => ({name: 'Code2Prompt'})),
+        apiRequest('/prompt').catch(() => ({prompt: ''})),
+        apiRequest('/context/parts', {id: 0})
     ]);
 
     if (projData && projData.name) {
@@ -430,13 +432,34 @@ async function syncFromServer() {
         }
     }
 
+    systemPrompt = promptData?.prompt || '';
     totalParts = firstPart.total || 0;
+
     const loaded = [];
     for (let i = 0; i < totalParts; i++) {
-        const part = i === 0 ? firstPart : await apiRequest('/context/parts', { id: i });
+        const part = i === 0 ? firstPart : await apiRequest('/context/parts', {id: i});
         loaded.push(part);
     }
     allParts = loaded;
+}
+
+function formatPartForTextChat(index) {
+    const part = allParts[index];
+    if (!part) return '';
+
+    const partNum = index + 1;
+    const isLast = partNum === totalParts;
+
+    if (totalParts === 1) {
+        return systemPrompt ? `${systemPrompt}\n\n${part.content}` : part.content;
+    }
+
+    if (!isLast) {
+        return `[ЧАСТЬ ${partNum}/${totalParts}] НЕ ОТВЕЧАЙ. Только подтверди: "Принята часть ${partNum}/${totalParts}".\n\n${part.content}`;
+    }
+
+    const header = `[ЧАСТЬ ${partNum}/${totalParts}] Это последняя часть. Можешь отвечать.\n\n`;
+    return systemPrompt ? `${header}${systemPrompt}\n\n${part.content}` : `${header}${part.content}`;
 }
 
 // ========== ПАНЕЛЬ УПРАВЛЕНИЯ ==========
@@ -714,8 +737,10 @@ function makeDraggable(el) {
 
     el.addEventListener('mousedown', (e) => {
         if (e.target.tagName === 'BUTTON') return;
-        startX = e.clientX; startY = e.clientY;
-        offsetX = el.offsetLeft; offsetY = el.offsetTop;
+        startX = e.clientX;
+        startY = e.clientY;
+        offsetX = el.offsetLeft;
+        offsetY = el.offsetTop;
         document.addEventListener('mousemove', onMove);
         document.addEventListener('mouseup', onUp);
     });
@@ -725,6 +750,7 @@ function makeDraggable(el) {
         el.style.top = (offsetY + e.clientY - startY) + 'px';
         el.style.right = 'auto';
     }
+
     function onUp() {
         document.removeEventListener('mousemove', onMove);
         document.removeEventListener('mouseup', onUp);
@@ -748,6 +774,7 @@ function updateAllUI() {
 
     if (activeTab === 'files') {
         const expectedNames = getExpectedFileNames();
+        const totalFiles = expectedNames.length;
         const stagedNames = PlatformAdapter.getStagedProjectFileNames(expectedNames);
         const totalInBox = PlatformAdapter.countTotalAttachmentsInComposer(expectedNames);
 
@@ -756,19 +783,19 @@ function updateAllUI() {
         }
 
         if (queueLabel) {
-            queueLabel.textContent = totalParts === 0 ? '0/0' : `${stagedNames.size} в чате / ${totalParts}`;
+            queueLabel.textContent = totalFiles === 0 ? '0/0' : `${stagedNames.size} в чате / ${totalFiles}`;
         }
 
         if (progressBar) {
-            const pct = totalParts > 0 ? Math.min((stagedNames.size / totalParts) * 100, 100) : 0;
+            const pct = totalFiles > 0 ? Math.min((stagedNames.size / totalFiles) * 100, 100) : 0;
             progressBar.style.width = pct + '%';
         }
 
-        if (totalParts === 0) {
+        if (totalFiles === 0) {
             actionBtn.textContent = '📎 Прикрепить файлы';
             actionBtn.style.background = '#89b4fa';
             actionBtn.style.color = '#1e1e2e';
-        } else if (stagedNames.size >= totalParts) {
+        } else if (stagedNames.size >= totalFiles) {
             actionBtn.textContent = '✓ Все файлы в чате';
             actionBtn.style.background = '#a6e3a1';
             actionBtn.style.color = '#1e1e2e';
@@ -777,7 +804,7 @@ function updateAllUI() {
             actionBtn.style.background = '#fab387';
             actionBtn.style.color = '#1e1e2e';
         } else {
-            const missingCount = Math.min(totalParts - stagedNames.size, MAX_FILES_PER_MESSAGE - totalInBox);
+            const missingCount = Math.min(totalFiles - stagedNames.size, MAX_FILES_PER_MESSAGE - totalInBox);
             actionBtn.textContent = `📎 Прикрепить (${missingCount})`;
             actionBtn.style.background = '#89b4fa';
             actionBtn.style.color = '#1e1e2e';
@@ -844,12 +871,13 @@ async function handleAttachFilesAction() {
             return;
         }
 
-        const expectedNames = getExpectedFileNames();
+        const items = getAllAttachableItems();
+        const expectedNames = items.map(i => i.filename);
         const stagedNames = PlatformAdapter.getStagedProjectFileNames(expectedNames);
         const totalInBox = PlatformAdapter.countTotalAttachmentsInComposer(expectedNames);
 
-        if (stagedNames.size >= totalParts) {
-            setStatus(`✓ Все ${totalParts} файл(ов) уже в чате`);
+        if (stagedNames.size >= items.length) {
+            setStatus(`✓ Все ${items.length} файл(ов) уже в чате`);
             return;
         }
 
@@ -861,11 +889,10 @@ async function handleAttachFilesAction() {
 
         // Выбираем только те части проекта, которых сейчас НЕТ в поле ввода (например, удалённый файл №7)
         const filesToAttach = [];
-        for (let i = 0; i < allParts.length; i++) {
+        for (const item of items) {
             if (filesToAttach.length >= freeSlots) break;
-            const fname = expectedNames[i];
-            if (!stagedNames.has(fname)) {
-                filesToAttach.push(new File([allParts[i].content], fname, { type: 'text/plain;charset=utf-8' }));
+            if (!stagedNames.has(item.filename)) {
+                filesToAttach.push(new File([item.content], item.filename, { type: 'text/plain;charset=utf-8' }));
             }
         }
 
@@ -886,7 +913,7 @@ async function handleAttachFilesAction() {
         // Ждём 600мс, чтобы интерфейс чата успел отрисовать чипы файлов в DOM
         await new Promise(r => setTimeout(r, 600));
         const nowStaged = PlatformAdapter.getStagedProjectFileNames(expectedNames);
-        setStatus(`Готово! В поле ${nowStaged.size} из ${totalParts} файл(ов) ✓`);
+        setStatus(`Готово! В поле ${nowStaged.size} из ${items.length} файл(ов) ✓`);
     } catch (e) {
         console.error('❌ Attach files error:', e);
         setStatus('⚠ Сервер недоступен');
@@ -901,7 +928,7 @@ async function handleAttachFilesAction() {
 function showPartInInput() {
     const inputEl = PlatformAdapter.getInput();
     if (!inputEl || currentPart >= allParts.length) return;
-    PlatformAdapter.setInputValue(inputEl, allParts[currentPart].content);
+    PlatformAdapter.setInputValue(inputEl, formatPartForTextChat(currentPart));
 }
 
 async function handleTextAction() {
@@ -955,6 +982,23 @@ async function handleTextAction() {
     insertAndSendText();
 }
 
+function getAllAttachableItems() {
+    const base = sanitizeFileName(projectName);
+    const items = allParts.map((part, idx) => ({
+        filename: part.filename || part.fileName || `${base}_part${idx + 1}.txt`,
+        content: part.content
+    }));
+
+    if (systemPrompt && systemPrompt.trim() !== '') {
+        items.push({
+            filename: 'prompt.txt',
+            content: systemPrompt
+        });
+    }
+
+    return items;
+}
+
 function insertAndSendText() {
     if (!isSending || activeTab !== 'text') return;
 
@@ -971,8 +1015,8 @@ function insertAndSendText() {
         return;
     }
 
-    const part = allParts[currentPart];
-    PlatformAdapter.setInputValue(inputEl, part.content);
+    const textToSend = formatPartForTextChat(currentPart);
+    PlatformAdapter.setInputValue(inputEl, textToSend);
     setStatus(`Отправка части ${currentPart + 1}/${totalParts}`);
 
     const clickDelay = PlatformAdapter.getMode() === 'deepseek' ? 300 : 500;
@@ -1127,7 +1171,7 @@ function init() {
             attachToInput(inputEl);
         }
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {childList: true, subtree: true});
 }
 
 init();

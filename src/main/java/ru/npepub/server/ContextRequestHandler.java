@@ -45,25 +45,32 @@ class ContextRequestHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ContextRequestHandler.class);
 
-    @C2PInject private JsonResponseHelper jsonHelper;
+    @C2PInject
+    private JsonResponseHelper jsonHelper;
 
     private List<Path> contextFiles;
     private ProjectInfo projectInfo;
     private PromptConfig promptConfig = PromptConfig.defaults();
 
-    /** Updates the context files and project info. */
+    /**
+     * Updates the context files and project info.
+     */
     public void updateContext(List<Path> files, ProjectInfo projectInfo, PromptConfig promptConfig) {
         this.contextFiles = files;
         this.projectInfo = projectInfo;
         this.promptConfig = promptConfig;
     }
 
-    /** Updates only the prompt config. */
+    /**
+     * Updates only the prompt config.
+     */
     public void updatePrompt(PromptConfig promptConfig) {
         this.promptConfig = promptConfig;
     }
 
-    /** Main request handler. Routes to appropriate handler based on path. */
+    /**
+     * Main request handler. Routes to appropriate handler based on path.
+     */
     public void handleRequest(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         String method = exchange.getRequestMethod();
@@ -78,6 +85,7 @@ class ContextRequestHandler {
         switch (path) {
             case "/context" -> handleContext(exchange);
             case "/context/parts" -> handleParts(exchange);
+            case "/prompt" -> handlePrompt(exchange);
             case "/project" -> handleProject(exchange);
             default -> jsonHelper.sendError(exchange, 404, "Not found");
         }
@@ -108,27 +116,23 @@ class ContextRequestHandler {
             return;
         }
 
-        String content = Files.readString(contextFiles.get(index));
-        int total = contextFiles.size();
-        int partNumber = index + 1;
-        boolean isLast = partNumber == total;
-
-        String prefix = isLast
-                ? resolveTemplate(promptConfig.finalPartTemplate(), partNumber, total)
-                : resolveTemplate(promptConfig.partPrefixTemplate(), partNumber, total);
-
-        if (isLast && !promptConfig.systemPrompt().isBlank()) {
-            prefix = prefix + "\n" + promptConfig.systemPrompt() + "\n\n";
-        }
-
-        String fullContent = prefix + content;
+        Path file = contextFiles.get(index);
+        String content = Files.readString(file);
 
         Map<String, Object> response = new LinkedHashMap<>();
-        response.put("index", partNumber);
-        response.put("total", total);
-        response.put("content", fullContent);
+        response.put("index", index + 1);
+        response.put("total", contextFiles.size());
+        response.put("filename", file.getFileName().toString());
+        response.put("content", content);
 
         jsonHelper.sendJson(exchange, response);
+    }
+
+    private void handlePrompt(HttpExchange exchange) throws IOException {
+        String systemPrompt = promptConfig != null && promptConfig.systemPrompt() != null
+                ? promptConfig.systemPrompt()
+                : "";
+        jsonHelper.sendJson(exchange, Map.of("prompt", systemPrompt));
     }
 
     private void handleProject(HttpExchange exchange) throws IOException {
@@ -151,11 +155,5 @@ class ContextRequestHandler {
         } catch (NumberFormatException e) {
             return -1;
         }
-    }
-
-    private String resolveTemplate(String template, int part, int total) {
-        return template
-                .replace("{part}", String.valueOf(part))
-                .replace("{total}", String.valueOf(total));
     }
 }
