@@ -35,20 +35,18 @@ class ConfigJsonExporterTest {
         assertThat(restored.log().level()).isEqualTo(original.log().level());
         assertThat(restored.log().errorEnabled()).isEqualTo(original.log().errorEnabled());
         assertThat(restored.prompt().systemPrompt()).isEqualTo(original.prompt().systemPrompt());
-        assertThat(restored.prompt().partPrefixTemplate()).isEqualTo(original.prompt().partPrefixTemplate());
-        assertThat(restored.prompt().finalPartTemplate()).isEqualTo(original.prompt().finalPartTemplate());
-        assertThat(restored.prompt().fileSeparator()).isEqualTo(original.prompt().fileSeparator());
         assertThat(restored.prompt().customTemplates()).containsAllEntriesOf(original.prompt().customTemplates());
         assertThat(restored.assistant().endpoint()).isEqualTo(original.assistant().endpoint());
         assertThat(restored.assistant().model()).isEqualTo(original.assistant().model());
         assertThat(restored.assistant().enabled()).isEqualTo(original.assistant().enabled());
         assertThat(restored.oneFilePerChunk()).isEqualTo(original.oneFilePerChunk());
+        assertThat(restored.includeLineNumbers()).isEqualTo(original.includeLineNumbers());
         assertThat(restored.debugMode()).isEqualTo(original.debugMode());
     }
 
     @Test
     void shouldHandleEmptyCustomTemplates() {
-        PromptConfig prompt = new PromptConfig("", "", "", "", new LinkedHashMap<>());
+        PromptConfig prompt = new PromptConfig("", new LinkedHashMap<>());
         AppConfig config = new AppConfig(
                 ModelLimitConfig.defaults(),
                 PathConfig.defaults(),
@@ -57,6 +55,7 @@ class ConfigJsonExporterTest {
                 prompt,
                 AssistantConfig.defaults(),
                 false,
+                true,
                 false
         );
 
@@ -72,7 +71,7 @@ class ConfigJsonExporterTest {
         templates.put("Шаблон 1", "Текст с \"кавычками\" и \nпереносом");
         templates.put("Шаблон 2", "Текст с \\ слэшем");
 
-        PromptConfig prompt = new PromptConfig("", "", "", "", templates);
+        PromptConfig prompt = new PromptConfig("", templates);
         AppConfig config = new AppConfig(
                 ModelLimitConfig.defaults(),
                 PathConfig.defaults(),
@@ -81,6 +80,7 @@ class ConfigJsonExporterTest {
                 prompt,
                 AssistantConfig.defaults(),
                 false,
+                true,
                 false
         );
 

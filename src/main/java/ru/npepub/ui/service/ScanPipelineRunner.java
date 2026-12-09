@@ -66,8 +66,8 @@ public class ScanPipelineRunner {
         if (cancelled.get()) return List.of();
 
         onProgress.accept("Запись файлов...");
-        String separator = configPort.load().prompt().fileSeparator();
-        List<Path> results = pipeline.write(request, chunks, separator);
+        boolean withLineNumbers = configPort.load().includeLineNumbers();
+        List<Path> results = pipeline.write(request, chunks, withLineNumbers);
         lastResults = results;
 
         Platform.runLater(() -> onStatus.accept("Готово. Создано " + results.size() + " файлов."));

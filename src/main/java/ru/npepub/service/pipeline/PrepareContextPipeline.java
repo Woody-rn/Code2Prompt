@@ -46,9 +46,9 @@ public class PrepareContextPipeline {
     }
 
     /** Writes chunks to txt files in the output directory. */
-    public List<Path> write(PrepareRequest request, List<Chunk> chunks, String separator) {
+    public List<Path> write(PrepareRequest request, List<Chunk> chunks, boolean withLineNumbers) {
         log.info("Writing {} chunks to {}", chunks.size(), request.outputPath());
-        List<Path> result = writer.write(chunks, Path.of(request.outputPath()), separator);
+        List<Path> result = writer.write(chunks, Path.of(request.outputPath()), withLineNumbers);
         log.info("Written {} files", result.size());
         return result;
     }

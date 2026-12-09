@@ -6,29 +6,29 @@ import ru.npepub.model.FileInfo;
 import ru.npepub.service.ChunkFormatter;
 
 /**
- * Formats chunks with separators and relative file paths.
+ * Formats chunks using XML <file path="..."> tags for optimal LLM parsing.
  */
 @C2PComponent
 class ChunkFormatterImpl implements ChunkFormatter {
 
     @Override
-    public String format(Chunk chunk, String separator) {
-        return format(chunk, separator, false);
-    }
-
-    public String format(Chunk chunk, String separator, boolean withLineNumbers) {
+    public String format(Chunk chunk, boolean withLineNumbers) {
         StringBuilder sb = new StringBuilder();
 
         for (FileInfo file : chunk.files()) {
-            sb.append(separator).append("\n");
-            sb.append("File: ").append(file.relativePath()).append("\n");
-            sb.append(separator).append("\n");
+            String normalizedPath = file.relativePath().toString().replace('\\', '/');
+            sb.append("<file path=\"").append(normalizedPath).append("\">\n");
 
             if (withLineNumbers) {
                 appendWithLineNumbers(file.content(), sb);
             } else {
-                sb.append(file.content()).append("\n");
+                sb.append(file.content());
+                if (!file.content().endsWith("\n")) {
+                    sb.append("\n");
+                }
             }
+
+            sb.append("</file>\n\n");
         }
 
         return sb.toString();

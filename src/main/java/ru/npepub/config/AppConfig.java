@@ -10,6 +10,7 @@ public record AppConfig(
         PromptConfig prompt,
         AssistantConfig assistant,
         boolean oneFilePerChunk,
+        boolean includeLineNumbers,
         boolean debugMode
 ) {
     public int effectiveLimit() {
@@ -25,31 +26,16 @@ public record AppConfig(
                 PromptConfig.defaults(),
                 AssistantConfig.defaults(),
                 false,
+                true,
                 false
         );
     }
 
-    public AppConfig withPaths(PathConfig newPaths) {
-        return new AppConfig(aiModel, newPaths, filter, log, prompt, assistant, oneFilePerChunk, debugMode);
-    }
-
     public AppConfig withPrompt(PromptConfig newPrompt) {
-        return new AppConfig(aiModel, paths, filter, log, newPrompt, assistant, oneFilePerChunk, debugMode);
-    }
-
-    public AppConfig withFilter(FilterConfig newFilter) {
-        return new AppConfig(aiModel, paths, newFilter, log, prompt, assistant, oneFilePerChunk, debugMode);
-    }
-
-    public AppConfig withLog(LogConfig newLog) {
-        return new AppConfig(aiModel, paths, filter, newLog, prompt, assistant, oneFilePerChunk, debugMode);
-    }
-
-    public AppConfig withAssistant(AssistantConfig newAssistant) {
-        return new AppConfig(aiModel, paths, filter, log, prompt, newAssistant, oneFilePerChunk, debugMode);
+        return new AppConfig(aiModel, paths, filter, log, newPrompt, assistant, oneFilePerChunk, includeLineNumbers, debugMode);
     }
 
     public AppConfig withDebugMode(boolean newDebugMode) {
-        return new AppConfig(aiModel, paths, filter, log, prompt, assistant, oneFilePerChunk, newDebugMode);
+        return new AppConfig(aiModel, paths, filter, log, prompt, assistant, oneFilePerChunk, includeLineNumbers, newDebugMode);
     }
 }

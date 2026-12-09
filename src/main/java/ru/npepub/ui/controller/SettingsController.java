@@ -46,17 +46,13 @@ public class SettingsController {
     @FXML
     private TextField newPatternField;
     @FXML
-    private TextField partPrefixField;
-    @FXML
-    private TextField finalPartField;
-    @FXML
-    private TextField fileSeparatorField;
-    @FXML
     private CheckBox assistantEnabledCheckBox;
     @FXML
     private TextField assistantEndpointField;
     @FXML
     private TextField assistantModelField;
+    @FXML
+    private CheckBox includeLineNumbersCheckBox;
 
     @C2PInject
     private ConfigPort configPort;
@@ -128,12 +124,11 @@ public class SettingsController {
         debugModeCheckBox.setSelected(config.debugMode());
         oneFilePerChunkCheckBox.setSelected(config.oneFilePerChunk());
         excludedPatterns.setAll(mergeExclusions(config));
-        partPrefixField.setText(config.prompt().partPrefixTemplate());
-        finalPartField.setText(config.prompt().finalPartTemplate());
-        fileSeparatorField.setText(config.prompt().fileSeparator());
+
         assistantEnabledCheckBox.setSelected(config.assistant().enabled());
         assistantEndpointField.setText(config.assistant().endpoint());
         assistantModelField.setText(config.assistant().model());
+        includeLineNumbersCheckBox.setSelected(config.includeLineNumbers());
     }
 
     private List<String> mergeExclusions(AppConfig config) {
@@ -180,7 +175,7 @@ public class SettingsController {
         chooser.setTitle(messages.getString("export.title"));
         chooser.setInitialFileName("code2prompt-config.json");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON", "*.json"));
-        File file = chooser.showSaveDialog(partPrefixField.getScene().getWindow());
+        File file = chooser.showSaveDialog(modelCombo.getScene().getWindow());
         if (file == null) return;
         try {
             Files.writeString(file.toPath(), jsonExporter.toJson(getUpdatedConfig()));
@@ -194,7 +189,7 @@ public class SettingsController {
         FileChooser chooser = new FileChooser();
         chooser.setTitle(messages.getString("import.title"));
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON", "*.json"));
-        File file = chooser.showOpenDialog(partPrefixField.getScene().getWindow());
+        File file = chooser.showOpenDialog(modelCombo.getScene().getWindow());
         if (file == null) return;
         try {
             String json = Files.readString(file.toPath());
@@ -255,9 +250,6 @@ public class SettingsController {
                 ),
                 new PromptConfig(
                         config.prompt().systemPrompt(),
-                        partPrefixField.getText(),
-                        finalPartField.getText(),
-                        fileSeparatorField.getText(),
                         config.prompt().customTemplates()
                 ),
                 new AssistantConfig(
@@ -266,6 +258,7 @@ public class SettingsController {
                         assistantEnabledCheckBox.isSelected()
                 ),
                 oneFilePerChunkCheckBox.isSelected(),
+                includeLineNumbersCheckBox.isSelected(),
                 debugModeCheckBox.isSelected()
         );
     }

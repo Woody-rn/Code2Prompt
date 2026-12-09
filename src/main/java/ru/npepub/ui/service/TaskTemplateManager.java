@@ -80,9 +80,6 @@ public class TaskTemplateManager {
     private AppConfig withTemplates(AppConfig config, Map<String, String> templates) {
         return config.withPrompt(new PromptConfig(
                 config.prompt().systemPrompt(),
-                config.prompt().partPrefixTemplate(),
-                config.prompt().finalPartTemplate(),
-                config.prompt().fileSeparator(),
                 templates
         ));
     }

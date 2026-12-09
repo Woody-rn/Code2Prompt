@@ -35,6 +35,7 @@
                                 <Button text="%settings.browse" onAction="#onBrowseOutput"/>
                             </HBox>
                             <CheckBox fx:id="oneFilePerChunkCheckBox" text="%settings.oneFilePerChunk"/>
+                            <CheckBox fx:id="includeLineNumbersCheckBox" text="%settings.includeLineNumbers"/>
                         </VBox>
 
                         <VBox spacing="5">
@@ -57,25 +58,6 @@
                             <TextField fx:id="newPatternField" HBox.hgrow="ALWAYS" promptText="%settings.excluded.prompt"/>
                             <Button text="➕" onAction="#onAddPattern"/>
                         </HBox>
-                    </VBox>
-                </Tab>
-
-                <Tab text="%settings.tab.prompt" closable="false">
-                    <VBox spacing="10" styleClass="root">
-                        <VBox spacing="5">
-                            <Label text="%settings.prompt.part.prefix"/>
-                            <TextField fx:id="partPrefixField"/>
-                            <Label text="%settings.prompt.part.hint"
-                                   style="-fx-font-size: 10px; -fx-text-fill: #888;"/>
-                        </VBox>
-                        <VBox spacing="5">
-                            <Label text="%settings.prompt.final"/>
-                            <TextField fx:id="finalPartField"/>
-                        </VBox>
-                        <VBox spacing="5">
-                            <Label text="%settings.prompt.separator"/>
-                            <TextField fx:id="fileSeparatorField"/>
-                        </VBox>
                     </VBox>
                 </Tab>
 

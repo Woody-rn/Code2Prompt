@@ -482,9 +482,6 @@ public class DashboardController {
         if (prompt != null && !prompt.equals(freshConfig.prompt().systemPrompt())) {
             config = freshConfig.withPrompt(new PromptConfig(
                     prompt,
-                    freshConfig.prompt().partPrefixTemplate(),
-                    freshConfig.prompt().finalPartTemplate(),
-                    freshConfig.prompt().fileSeparator(),
                     freshConfig.prompt().customTemplates()
             ));
             configPort.save(config);

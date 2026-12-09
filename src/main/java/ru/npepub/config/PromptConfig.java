@@ -8,18 +8,9 @@ import java.util.Map;
  */
 public record PromptConfig(
         String systemPrompt,
-        String partPrefixTemplate,
-        String finalPartTemplate,
-        String fileSeparator,
         Map<String, String> customTemplates
 ) {
     public static PromptConfig defaults() {
-        return new PromptConfig(
-                "",
-                "[ЧАСТЬ {part}/{total}] НЕ ОТВЕЧАЙ. Только подтверди: \"Принята часть {part}/{total}\".\n\n",
-                "[ЧАСТЬ {part}/{total}] Это последняя часть. Можешь отвечать.\n\n",
-                "=".repeat(40),
-                new LinkedHashMap<>()
-        );
+        return new PromptConfig("", new LinkedHashMap<>());
     }
 }
