@@ -13,8 +13,8 @@ public interface OutputWriter {
     /**
      * @param chunks      chunks to write
      * @param outputDir   directory for output files
-     * @param separator   separator to use between files
+     * @param withLineNumbers whether to prepend line numbers to each line
      * @return list of created file paths
      */
-    List<Path> write(List<Chunk> chunks, Path outputDir, String separator);
+    List<Path> write(List<Chunk> chunks, Path outputDir, boolean withLineNumbers);
 }

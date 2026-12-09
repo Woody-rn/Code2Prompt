@@ -1,9 +1,9 @@
-name: Build and Release
+name: Build and Release JavaFX Desktop
 
 on:
   push:
     tags:
-      - 'v*'
+      - 'v1.*'
 
 jobs:
   build:

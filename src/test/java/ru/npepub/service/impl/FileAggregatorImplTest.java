@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FileAggregatorImplTest {
 
@@ -65,31 +66,15 @@ class FileAggregatorImplTest {
     }
 
     @Test
-    void shouldSplitLargeFileIntoParts() {
-        String bigContent = "x".repeat(1000);
-        FileInfo bigFile = fileInfo("Big.java", bigContent, bigContent.length());
-
-        List<Chunk> chunks = aggregator.aggregate(List.of(bigFile), 300, false);
-
-        assertThat(chunks).isNotEmpty();
-        for (Chunk chunk : chunks) {
-            for (FileInfo file : chunk.files()) {
-                assertThat(file.isSplit()).isTrue();
-                assertThat(file.relativePath().toString()).isEqualTo("Big.java");
-            }
-        }
-    }
-
-    @Test
-    void shouldNotMixSplitFileWithOtherFiles() {
+    void shouldKeepLargeFileWholeInDedicatedChunkWhenExceedsLimit() {
         FileInfo small = fileInfo("small.java", "x", 1);
         FileInfo big = fileInfo("big.java", "y".repeat(1000), 1000);
 
         List<Chunk> chunks = aggregator.aggregate(List.of(small, big), 500, false);
 
-        assertThat(chunks).isNotEmpty();
-        assertThat(chunks.getFirst().files().stream()
-                .anyMatch(f -> f.relativePath().toString().equals("small.java"))).isTrue();
+        assertThat(chunks).hasSize(2);
+        assertThat(chunks.get(0).files()).containsExactly(small);
+        assertThat(chunks.get(1).files()).containsExactly(big);
     }
 
     @Test
@@ -105,20 +90,52 @@ class FileAggregatorImplTest {
     }
 
     @Test
-    void shouldSplitLargeFileWhenOneFilePerChunkEnabled() {
-        String bigContent = "x".repeat(1000);
-        FileInfo bigFile = fileInfo("Big.java", bigContent, bigContent.length());
+    void shouldCloseChunkWhenFillThresholdReached() {
+        FileInfo file1 = fileInfo("a.java", "x".repeat(800), 800);
+        FileInfo file2 = fileInfo("b.java", "y".repeat(200), 200);
 
-        List<Chunk> chunks = aggregator.aggregate(List.of(bigFile), 300, true);
+        List<Chunk> chunks = aggregator.aggregate(List.of(file1, file2), 1000, false);
 
-        assertThat(chunks).isNotEmpty();
-        for (Chunk chunk : chunks) {
-            assertThat(chunk.files()).hasSize(1);
-            assertThat(chunk.files().getFirst().isSplit()).isTrue();
-        }
+        assertThat(chunks).hasSize(2);
+        assertThat(chunks.get(0).files()).containsExactly(file1);
+        assertThat(chunks.get(1).files()).containsExactly(file2);
+    }
+
+    @Test
+    void shouldKeepSmallFilesTogetherUntilThreshold() {
+        FileInfo file1 = fileInfo("a.java", "aaa", 3);
+        FileInfo file2 = fileInfo("b.java", "bbb", 3);
+        FileInfo file3 = fileInfo("c.java", "ccc", 3);
+
+        List<Chunk> chunks = aggregator.aggregate(List.of(file1, file2, file3), 1000, false);
+
+        assertThat(chunks).hasSize(1);
+        assertThat(chunks.getFirst().files()).containsExactly(file1, file2, file3);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenLimitTooSmallForHeader() {
+        FileInfo file = fileInfo("User.java", "class User {}", 13);
+
+        assertThatThrownBy(() -> aggregator.aggregate(List.of(file), 50, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Symbol limit too small");
+    }
+
+    @Test
+    void shouldNotSplitFileExactlyAtLimit() {
+        int limit = 200;
+        int contentSize = limit - 80 - "Small.java".length();
+        String content = "x".repeat(contentSize);
+        FileInfo file = fileInfo("Small.java", content, contentSize);
+
+        List<Chunk> chunks = aggregator.aggregate(List.of(file), limit, true);
+
+        assertThat(chunks).hasSize(1);
+        assertThat(chunks.getFirst().files()).containsExactly(file);
     }
 
     private FileInfo fileInfo(String path, String content, int size) {
-        return new FileInfo(Path.of(path), content, size, false, 0, 0);
+        return new FileInfo(Path.of(path), content, size);
     }
 }

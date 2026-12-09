@@ -1,6 +1,5 @@
 package ru.npepub.ui.controller;
 
-import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -9,18 +8,24 @@ import javafx.scene.input.TransferMode;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.Stage;
-import javafx.util.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import ru.npepub.ai.PromptAssistant;
 import ru.npepub.config.*;
 import ru.npepub.di.ContainerDI;
 import ru.npepub.di.api.C2PInject;
 import ru.npepub.dto.PrepareRequest;
 import ru.npepub.dto.ValidationError;
 import ru.npepub.model.ProjectInfo;
-import ru.npepub.ui.component.ResultCardFactory;
+import ru.npepub.ui.service.ContextServerLauncher;
+import ru.npepub.ui.service.HelpService;
+import ru.npepub.ui.service.ProjectHistoryStore;
+import ru.npepub.ui.service.TaskTemplateManager;
+import ru.npepub.ui.service.ScanPipelineRunner;
+import ru.npepub.ui.state.PromptState;
+import ru.npepub.ui.util.UiResources;
+import ru.npepub.ui.window.ChunkCardWindowManager;
 import ru.npepub.update.VersionChecker;
-import ru.npepub.ui.coordinator.*;
 import ru.npepub.ui.log.LogWindowPort;
 import ru.npepub.ui.util.ProjectPathResolver;
 import ru.npepub.ui.validation.RequestValidator;
@@ -31,6 +36,9 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Main dashboard controller.
@@ -43,15 +51,15 @@ public class DashboardController {
     @FXML private ComboBox<String> sourcePathField;
     @FXML private TextField outputPathField;
     @FXML private ProgressBar progressBar;
-    @FXML private VBox resultsBox;
     @FXML private Label statusLabel;
-    @FXML private Button startButton;
-    @FXML private Button stopButton;
+    @FXML private Button startStopButton;
     @FXML private Button serverButton;
     @FXML private FileTreeController fileTreeController;
     @FXML private TextArea promptField;
     @FXML private ComboBox<String> taskCombo;
     @FXML private VBox promptSection;
+    @FXML private Label aiStatusIndicator;
+    @FXML private Label aiModelLabel;
 
     @C2PInject private ConfigPort configPort;
     @C2PInject private ContainerDI container;
@@ -60,19 +68,24 @@ public class DashboardController {
     @C2PInject private ScanPipelineRunner pipelineRunner;
     @C2PInject private ContextServerLauncher serverLauncher;
     @C2PInject private ProjectHistoryStore projectHistory;
-    @C2PInject private ResultCardFactory resultCardFactory;
     @C2PInject private TaskTemplateManager templateManager;
     @C2PInject private HelpService helpService;
     @C2PInject private VersionChecker versionChecker;
+    @C2PInject private PromptAssistant promptAssistant;
+    @C2PInject private ChunkCardWindowManager chunkCardWindow;
+    @C2PInject private PromptState promptState;
 
     private AppConfig config;
     private ProjectInfo projectInfo;
     private PrepareRequest lastRequest;
     private ResourceBundle messages;
+    private boolean running = false;
+    private ScheduledExecutorService aiScheduler;
+    private boolean aiPolling = false;
 
     @FXML
     public void initialize() {
-        messages = ResourceBundle.getBundle("messages");
+        messages = UiResources.getBundle();
         config = configPort.load();
         outputPathField.setText(config.paths().outputPath().toString());
         logWindowManager.setOnClosed(this::disableDebugMode);
@@ -84,8 +97,14 @@ public class DashboardController {
         setupDragAndDrop();
         fileTreeController.setStatusConsumer(this::setStatusBar);
 
-        promptField.setText(config.prompt().systemPrompt());
+        promptState.subscribe(this::savePromptToConfig);
+        promptState.subscribe(this::syncTaskCombo);
+        promptState.set(config.prompt().systemPrompt());
+        promptField.setText(promptState.get());
+
         buildTaskCombo();
+
+        checkAiAvailability();
 
         if (config.debugMode()) {
             Platform.runLater(() -> logWindowManager.show(getMainStage()));
@@ -93,9 +112,55 @@ public class DashboardController {
 
         Platform.runLater(() -> {
             Stage stage = getMainStage();
-            if (stage != null) stage.setOnCloseRequest(event -> serverLauncher.stop());
+            if (stage != null) {
+                stage.setOnCloseRequest(event -> {
+                    stopAiPolling();
+                    serverLauncher.stop();
+                });
+            }
             checkForUpdates();
         });
+    }
+
+    private void checkAiAvailability() {
+        new Thread(() -> {
+            boolean available = promptAssistant.isAvailable();
+            Platform.runLater(() -> updateAiIndicator(available));
+        }).start();
+    }
+
+    private void checkAiAvailabilityNow() {
+        checkAiAvailability();
+    }
+
+    private void updateAiIndicator(boolean available) {
+        if (available) {
+            aiStatusIndicator.getStyleClass().setAll("ai-status-on");
+            aiModelLabel.setText(config.assistant().model());
+            stopAiPolling();
+        } else {
+            aiStatusIndicator.getStyleClass().setAll("ai-status-off");
+            aiModelLabel.setText(messages.getString("ai.model.unavailable"));
+            startAiPolling();
+        }
+    }
+
+    private void startAiPolling() {
+        if (aiPolling) return;
+        aiPolling = true;
+        aiScheduler = Executors.newSingleThreadScheduledExecutor();
+        aiScheduler.scheduleAtFixedRate(
+                this::checkAiAvailability,
+                5, 5, TimeUnit.SECONDS
+        );
+    }
+
+    private void stopAiPolling() {
+        if (aiScheduler != null) {
+            aiScheduler.shutdown();
+            aiScheduler = null;
+        }
+        aiPolling = false;
     }
 
     private void checkForUpdates() {
@@ -133,26 +198,27 @@ public class DashboardController {
         taskCombo.setOnAction(e -> {
             String selected = taskCombo.getValue();
             if (selected == null || selected.equals(messages.getString("task.custom"))) {
-                promptField.clear();
                 return;
             }
             if (selected.equals("──────────")) return;
 
             String prompt = templateManager.getPromptForTask(selected, messages);
             if (prompt != null) {
+                promptState.set(prompt);
                 promptField.setText(prompt);
+                promptField.positionCaret(0);
             }
         });
 
-        promptField.textProperty().addListener((obs, old, val) -> {
-            Platform.runLater(() -> {
-                String selected = taskCombo.getValue();
-                String expectedPrompt = templateManager.getPromptForTask(selected, messages);
-                if (expectedPrompt == null || !expectedPrompt.equals(val)) {
-                    taskCombo.setValue(messages.getString("task.custom"));
-                }
-            });
-        });
+        promptField.textProperty().addListener((obs, old, val) -> promptState.set(val));
+    }
+
+    private void syncTaskCombo(String prompt) {
+        String selected = taskCombo.getValue();
+        String expectedPrompt = templateManager.getPromptForTask(selected, messages);
+        if (expectedPrompt == null || !expectedPrompt.equals(prompt)) {
+            taskCombo.setValue(messages.getString("task.custom"));
+        }
     }
 
     @FXML
@@ -174,16 +240,6 @@ public class DashboardController {
     }
 
     @FXML
-    private void onEditTemplate() {
-        String selected = taskCombo.getValue();
-        if (selected == null || templateManager.isBuiltIn(selected, messages)) return;
-        String text = templateManager.getCustomTemplates().get(selected);
-        if (text != null) {
-            promptField.setText(text);
-        }
-    }
-
-    @FXML
     private void onDeleteTemplate() {
         String selected = taskCombo.getValue();
         if (selected == null || templateManager.isBuiltIn(selected, messages)) return;
@@ -198,6 +254,7 @@ public class DashboardController {
                 templateManager.deleteTemplate(selected);
                 buildTaskCombo();
                 taskCombo.setValue(messages.getString("task.custom"));
+                promptState.set("");
                 promptField.clear();
             }
         });
@@ -239,13 +296,18 @@ public class DashboardController {
     private void onOpenOutputFolder() { openFolder(outputPathField.getText()); }
 
     @FXML
-    private void onStart() {
+    private void onStartStop() {
+        if (running) {
+            pipelineRunner.cancel();
+            setStatusBar(messages.getString("status.cancelling"));
+            setRunning(false);
+            return;
+        }
+
         String sourcePath = sourcePathField.getEditor().getText();
         sourcePathField.setValue(sourcePath);
         projectInfo = ProjectInfo.from(sourcePath);
         updateOutputPathWithProjectName();
-
-        savePromptToConfig();
 
         PrepareRequest request = prepareRequest();
         requestValidator.validate(request).ifPresentOrElse(
@@ -258,27 +320,21 @@ public class DashboardController {
         );
     }
 
-    @FXML
-    private void onStop() {
-        pipelineRunner.cancel();
-        setStatusBar(messages.getString("status.cancelling"));
-    }
-
     private void startScanTask(PrepareRequest request) {
         stopServerIfRunning();
-        toggleButtons(true);
+        setRunning(true);
         progressBar.setVisible(true);
-        resultsBox.getChildren().clear();
         fileTreeController.clear();
+        chunkCardWindow.clear();
 
         pipelineRunner.run(
                 request,
                 config.oneFilePerChunk(),
                 this::setStatusBar,
-                this::addResultCard,
+                this::addChunkCard,
                 () -> {
                     progressBar.setVisible(false);
-                    toggleButtons(false);
+                    setRunning(false);
                     lastRequest = request;
                 },
                 files -> fileTreeController.populate(files, projectInfo.name(), Path.of(request.sourcePath())),
@@ -286,8 +342,24 @@ public class DashboardController {
         );
     }
 
-    private void addResultCard(Path file) {
-        resultsBox.getChildren().add(resultCardFactory.create(file));
+    private void addChunkCard(Path file) {
+        chunkCardWindow.addChunkCard(file);
+    }
+
+    private void setRunning(boolean running) {
+        this.running = running;
+        if (running) {
+            startStopButton.setText(messages.getString("stop.button"));
+            startStopButton.getStyleClass().setAll("stop-button");
+        } else {
+            startStopButton.setText(messages.getString("start.button"));
+            startStopButton.getStyleClass().setAll("start-button");
+        }
+    }
+
+    @FXML
+    private void onToggleChunkCardsWindow() {
+        chunkCardWindow.toggle(getMainStage());
     }
 
     @FXML
@@ -297,7 +369,6 @@ public class DashboardController {
             updateServerUI(false);
             setStatusBar(messages.getString("status.server.stopped"));
         } else if (lastRequest != null && projectInfo != null) {
-            savePromptToConfig();
             try {
                 serverLauncher.start(Path.of(lastRequest.outputPath()), projectInfo);
                 updateServerUI(true);
@@ -349,21 +420,17 @@ public class DashboardController {
                 logWindowManager.toggle(config.debugMode(), getMainStage());
                 sourcePathField.getItems().setAll(projectHistory.getAll());
                 buildTaskCombo();
+
+                // Синхронизируем promptState с новым конфигом
+                promptState.set(config.prompt().systemPrompt());
+                promptField.setText(promptState.get());
+
+                checkAiAvailability();
                 setStatusBar(messages.getString("status.saved"));
             }
         } catch (IOException e) {
             log.error("Failed to open settings", e);
         }
-    }
-
-    @FXML
-    private void onApplyPrompt() {
-        savePromptToConfig();
-        promptSection.getStyleClass().add("applied");
-        PauseTransition pause = new PauseTransition(Duration.seconds(1.5));
-        pause.setOnFinished(e -> promptSection.getStyleClass().remove("applied"));
-        pause.play();
-        setStatusBar(messages.getString("status.prompt.applied"));
     }
 
     @FXML
@@ -391,11 +458,6 @@ public class DashboardController {
         alert.showAndWait();
     }
 
-    private void toggleButtons(boolean running) {
-        startButton.setVisible(!running);
-        stopButton.setVisible(running);
-    }
-
     private File chooseDirectory(String title, String initialPath) {
         DirectoryChooser chooser = new DirectoryChooser();
         chooser.setTitle(title);
@@ -415,18 +477,19 @@ public class DashboardController {
         }
     }
 
-    private void savePromptToConfig() {
-        String prompt = promptField.getText();
+    private void savePromptToConfig(String prompt) {
         AppConfig freshConfig = configPort.load();
         if (prompt != null && !prompt.equals(freshConfig.prompt().systemPrompt())) {
             config = freshConfig.withPrompt(new PromptConfig(
                     prompt,
-                    freshConfig.prompt().partPrefixTemplate(),
-                    freshConfig.prompt().finalPartTemplate(),
-                    freshConfig.prompt().fileSeparator(),
                     freshConfig.prompt().customTemplates()
             ));
             configPort.save(config);
+
+            if (serverLauncher.isRunning()) {
+                serverLauncher.updatePrompt(config.prompt());
+            }
+
             log.debug("Prompt saved to config");
         }
     }
@@ -465,5 +528,81 @@ public class DashboardController {
     private void updateOutputPathWithProjectName() {
         outputPathField.setText(ProjectPathResolver.resolveOutputPath(
                 projectInfo, config.paths().outputPath().toString()));
+    }
+
+    @FXML
+    private void onImprovePrompt() {
+        executeAssistant(promptAssistant::improve, "Введите промпт", "Промпт улучшен", "Не удалось улучшить промпт");
+    }
+
+    @FXML
+    private void onExpandPrompt() {
+        executeAssistant(promptAssistant::expand, "Введите короткую фразу", "Промпт развёрнут", "Не удалось развернуть промпт");
+    }
+
+    @FXML
+    private void onGenerateTemplateName() {
+        String text = promptField.getText();
+        if (text == null || text.isBlank()) {
+            setStatusBar("Введите промпт");
+            return;
+        }
+
+        checkAiAvailabilityNow();
+
+        if (!promptAssistant.isAvailable()) {
+            setStatusBar("Локальная модель недоступна", true);
+            return;
+        }
+
+        setStatusBar("Модель думает...");
+
+        new Thread(() -> {
+            String name = promptAssistant.generateName(text);
+            Platform.runLater(() -> {
+                if (!name.isBlank()) {
+                    templateManager.saveOrUpdateTemplate(name, text);
+                    buildTaskCombo();
+                    taskCombo.setValue(name);
+                    setStatusBar("Шаблон сохранён: " + name);
+                } else {
+                    setStatusBar("Не удалось придумать имя", true);
+                }
+            });
+        }).start();
+    }
+
+    private void executeAssistant(java.util.function.Function<String, String> operation,
+                                  String emptyTextWarning,
+                                  String successMessage,
+                                  String failureMessage) {
+        String text = promptField.getText();
+        if (text == null || text.isBlank()) {
+            setStatusBar(emptyTextWarning);
+            return;
+        }
+
+        checkAiAvailabilityNow();
+
+        if (!promptAssistant.isAvailable()) {
+            setStatusBar("Локальная модель недоступна", true);
+            return;
+        }
+
+        setStatusBar("Модель думает...");
+
+        new Thread(() -> {
+            String result = operation.apply(text);
+            Platform.runLater(() -> {
+                if (!result.isBlank()) {
+                    promptState.set(result);
+                    promptField.setText(result);
+                    promptField.positionCaret(0);
+                    setStatusBar(successMessage);
+                } else {
+                    setStatusBar(failureMessage, true);
+                }
+            });
+        }).start();
     }
 }

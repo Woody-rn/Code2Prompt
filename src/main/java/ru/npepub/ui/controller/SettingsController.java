@@ -8,14 +8,17 @@ import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import ru.npepub.ai.AssistantConfig;
 import ru.npepub.config.*;
 import ru.npepub.di.api.C2PInject;
+import ru.npepub.ui.util.UiResources;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * Controller for the settings dialog.
@@ -43,11 +46,13 @@ public class SettingsController {
     @FXML
     private TextField newPatternField;
     @FXML
-    private TextField partPrefixField;
+    private CheckBox assistantEnabledCheckBox;
     @FXML
-    private TextField finalPartField;
+    private TextField assistantEndpointField;
     @FXML
-    private TextField fileSeparatorField;
+    private TextField assistantModelField;
+    @FXML
+    private CheckBox includeLineNumbersCheckBox;
 
     @C2PInject
     private ConfigPort configPort;
@@ -68,29 +73,19 @@ public class SettingsController {
 
     @FXML
     public void initialize() {
-        messages = ResourceBundle.getBundle("messages");
+        messages = UiResources.getBundle();
         config = configPort.load();
 
         modelCombo.getItems().addAll(MODEL_LIMITS.keySet());
-        modelCombo.setValue(config.aiModel().name());
-
         modelCombo.setOnAction(e -> {
             String selected = modelCombo.getValue();
             Integer limit = MODEL_LIMITS.get(selected);
             if (limit != null) maxSymbolsField.setText(String.valueOf(limit));
         });
 
-        maxSymbolsField.setText(String.valueOf(config.aiModel().maxSymbols()));
-        safetyMarginField.setText(String.valueOf((int) (config.aiModel().safetyMargin() * 100)));
-        defaultOutputPathField.setText(config.paths().outputPath().toString());
-
-        debugModeCheckBox.setSelected(config.debugMode());
-        oneFilePerChunkCheckBox.setSelected(config.oneFilePerChunk());
-
         devLogLevelCombo.getItems().addAll("DEBUG", "INFO", "WARN", "OFF");
-        devLogLevelCombo.setValue(config.log().level().name());
 
-        excludedPatterns = FXCollections.observableArrayList(mergeExclusions());
+        excludedPatterns = FXCollections.observableArrayList();
         excludedPatternsList.setItems(excludedPatterns);
         excludedPatternsList.setOnMouseClicked(event -> {
             if (event.getClickCount() == 2) {
@@ -99,12 +94,44 @@ public class SettingsController {
             }
         });
 
-        partPrefixField.setText(config.prompt().partPrefixTemplate());
-        finalPartField.setText(config.prompt().finalPartTemplate());
-        fileSeparatorField.setText(config.prompt().fileSeparator());
+        setupNumericFields();
+
+        fillForm(config);
     }
 
-    private List<String> mergeExclusions() {
+    /**
+     * Restricts input to valid numeric formats.
+     * maxSymbolsField accepts up to 7 digits (max 9,999,999 — fits in int).
+     * safetyMarginField accepts 0-100 (percent).
+     */
+    private void setupNumericFields() {
+        Pattern digits = Pattern.compile("\\d{0,7}");
+        Pattern percent = Pattern.compile("\\d{0,2}|100");
+
+        maxSymbolsField.setTextFormatter(new TextFormatter<>(change ->
+                digits.matcher(change.getControlNewText()).matches() ? change : null));
+
+        safetyMarginField.setTextFormatter(new TextFormatter<>(change ->
+                percent.matcher(change.getControlNewText()).matches() ? change : null));
+    }
+
+    private void fillForm(AppConfig config) {
+        modelCombo.setValue(config.aiModel().name());
+        maxSymbolsField.setText(String.valueOf(config.aiModel().maxSymbols()));
+        safetyMarginField.setText(String.valueOf((int) (config.aiModel().safetyMargin() * 100)));
+        defaultOutputPathField.setText(config.paths().outputPath().toString());
+        devLogLevelCombo.setValue(config.log().level().name());
+        debugModeCheckBox.setSelected(config.debugMode());
+        oneFilePerChunkCheckBox.setSelected(config.oneFilePerChunk());
+        excludedPatterns.setAll(mergeExclusions(config));
+
+        assistantEnabledCheckBox.setSelected(config.assistant().enabled());
+        assistantEndpointField.setText(config.assistant().endpoint());
+        assistantModelField.setText(config.assistant().model());
+        includeLineNumbersCheckBox.setSelected(config.includeLineNumbers());
+    }
+
+    private List<String> mergeExclusions(AppConfig config) {
         List<String> all = new ArrayList<>();
         config.filter().excludedDirs().stream().sorted().forEach(d -> {
             String name = d.endsWith("/") ? d : d + "/";
@@ -112,17 +139,6 @@ public class SettingsController {
         });
         config.filter().excludedFileNames().stream().sorted().forEach(all::add);
         config.filter().patterns().stream().sorted().forEach(all::add);
-        return all;
-    }
-
-    private List<String> mergeDefaults(Set<String> dirs, Set<String> files, Set<String> patterns) {
-        List<String> all = new ArrayList<>();
-        dirs.stream().sorted().forEach(d -> {
-            String name = d.endsWith("/") ? d : d + "/";
-            all.add(name);
-        });
-        files.stream().sorted().forEach(all::add);
-        patterns.stream().sorted().forEach(all::add);
         return all;
     }
 
@@ -150,24 +166,7 @@ public class SettingsController {
 
     @FXML
     private void onResetToDefaults() {
-        AppConfig defaults = AppConfig.defaults();
-        modelCombo.setValue(defaults.aiModel().name());
-        maxSymbolsField.setText(String.valueOf(defaults.aiModel().maxSymbols()));
-        safetyMarginField.setText(String.valueOf((int) (defaults.aiModel().safetyMargin() * 100)));
-        defaultOutputPathField.setText(defaults.paths().outputPath().toString());
-        devLogLevelCombo.setValue(defaults.log().level().name());
-        debugModeCheckBox.setSelected(defaults.debugMode());
-        oneFilePerChunkCheckBox.setSelected(defaults.oneFilePerChunk());
-        excludedPatterns.setAll(
-                mergeDefaults(
-                        defaults.filter().excludedDirs(),
-                        defaults.filter().excludedFileNames(),
-                        defaults.filter().patterns()
-                )
-        );
-        partPrefixField.setText(defaults.prompt().partPrefixTemplate());
-        finalPartField.setText(defaults.prompt().finalPartTemplate());
-        fileSeparatorField.setText(defaults.prompt().fileSeparator());
+        fillForm(AppConfig.defaults());
     }
 
     @FXML
@@ -176,7 +175,7 @@ public class SettingsController {
         chooser.setTitle(messages.getString("export.title"));
         chooser.setInitialFileName("code2prompt-config.json");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON", "*.json"));
-        File file = chooser.showSaveDialog(partPrefixField.getScene().getWindow());
+        File file = chooser.showSaveDialog(modelCombo.getScene().getWindow());
         if (file == null) return;
         try {
             Files.writeString(file.toPath(), jsonExporter.toJson(getUpdatedConfig()));
@@ -190,11 +189,13 @@ public class SettingsController {
         FileChooser chooser = new FileChooser();
         chooser.setTitle(messages.getString("import.title"));
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON", "*.json"));
-        File file = chooser.showOpenDialog(partPrefixField.getScene().getWindow());
+        File file = chooser.showOpenDialog(modelCombo.getScene().getWindow());
         if (file == null) return;
         try {
             String json = Files.readString(file.toPath());
-            applyConfig(jsonExporter.fromJson(json));
+            AppConfig imported = jsonExporter.fromJson(json);
+            this.config = imported;
+            fillForm(imported);
         } catch (Exception e) {
             log.error("Failed to import config", e);
             Alert alert = new Alert(Alert.AlertType.ERROR);
@@ -213,26 +214,6 @@ public class SettingsController {
         } catch (IOException e) {
             log.error("Failed to open logs folder", e);
         }
-    }
-
-    private void applyConfig(AppConfig config) {
-        modelCombo.setValue(config.aiModel().name());
-        maxSymbolsField.setText(String.valueOf(config.aiModel().maxSymbols()));
-        safetyMarginField.setText(String.valueOf((int) (config.aiModel().safetyMargin() * 100)));
-        defaultOutputPathField.setText(config.paths().outputPath().toString());
-        devLogLevelCombo.setValue(config.log().level().name());
-        debugModeCheckBox.setSelected(config.debugMode());
-        oneFilePerChunkCheckBox.setSelected(config.oneFilePerChunk());
-        excludedPatterns.setAll(
-                mergeDefaults(
-                        config.filter().excludedDirs(),
-                        config.filter().excludedFileNames(),
-                        config.filter().patterns()
-                )
-        );
-        partPrefixField.setText(config.prompt().partPrefixTemplate());
-        finalPartField.setText(config.prompt().finalPartTemplate());
-        fileSeparatorField.setText(config.prompt().fileSeparator());
     }
 
     /**
@@ -269,12 +250,15 @@ public class SettingsController {
                 ),
                 new PromptConfig(
                         config.prompt().systemPrompt(),
-                        partPrefixField.getText(),
-                        finalPartField.getText(),
-                        fileSeparatorField.getText(),
                         config.prompt().customTemplates()
                 ),
+                new AssistantConfig(
+                        assistantEndpointField.getText(),
+                        assistantModelField.getText(),
+                        assistantEnabledCheckBox.isSelected()
+                ),
                 oneFilePerChunkCheckBox.isSelected(),
+                includeLineNumbersCheckBox.isSelected(),
                 debugModeCheckBox.isSelected()
         );
     }

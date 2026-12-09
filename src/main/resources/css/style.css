@@ -14,7 +14,7 @@
     -fx-border-color: #dfe6e9;
     -fx-border-radius: 10px;
     -fx-background-radius: 10px;
-    -fx-padding: 8px 12px;
+    -fx-padding: 3px 12px;
     -fx-font-size: 13px;
 }
 
@@ -27,6 +27,7 @@
     -fx-border-radius: 10px;
     -fx-background-radius: 10px;
     -fx-min-width: 40px;
+    -fx-padding: 4px 16px;
 }
 
 .button:pressed {
@@ -41,8 +42,7 @@
     -fx-text-fill: white;
     -fx-font-weight: bold;
     -fx-background-radius: 12px;
-    -fx-padding: 8px 28px;
-    -fx-min-height: 36px;
+    -fx-padding: 4px 28px;
 }
 
 .start-button:hover {
@@ -59,8 +59,7 @@
     -fx-text-fill: white;
     -fx-font-weight: bold;
     -fx-background-radius: 12px;
-    -fx-padding: 8px 28px;
-    -fx-min-height: 36px;
+    -fx-padding: 4px 28px;
 }
 
 .stop-button:hover {
@@ -101,9 +100,8 @@
     -fx-background-color: #b2bec3;
     -fx-text-fill: #2d3436;
     -fx-background-radius: 10px;
-    -fx-padding: 8px 16px;
+    -fx-padding: 4px 16px;
     -fx-font-weight: 500;
-    -fx-min-height: 36px;
 }
 
 .settings-button:hover {
@@ -213,12 +211,11 @@
     -fx-background-color: #b2bec3;
     -fx-text-fill: #2d3436;
     -fx-background-radius: 10px;
-    -fx-padding: 8px 16px;
+    -fx-padding: 4px 16px;
     -fx-font-weight: 500;
     -fx-border-color: #e74c3c;
     -fx-border-width: 2px;
     -fx-border-radius: 10px;
-    -fx-min-height: 36px;
 }
 
 .server-button-off:hover {
@@ -229,12 +226,11 @@
     -fx-background-color: #b2bec3;
     -fx-text-fill: #2d3436;
     -fx-background-radius: 10px;
-    -fx-padding: 8px 16px;
+    -fx-padding: 4px 16px;
     -fx-font-weight: 500;
     -fx-border-color: #27ae60;
     -fx-border-width: 2px;
     -fx-border-radius: 10px;
-    -fx-min-height: 36px;
 }
 
 .server-button-on:hover {
@@ -247,6 +243,9 @@
     -fx-font-size: 12px;
     -fx-background-radius: 8px;
     -fx-padding: 6px 10px;
+    -fx-show-delay: 0ms;
+    -fx-show-duration: 5000ms;
+    -fx-hide-delay: 200ms;
 }
 
 .content-panel {
@@ -325,7 +324,37 @@
     -fx-translate-y: 1px;
 }
 
-.prompt-section.applied {
-    -fx-border-color: #27ae60;
-    -fx-border-width: 2px;
+.ai-buttons-group {
+    -fx-border-color: #b8a8d0;
+    -fx-border-radius: 10px;
+    -fx-background-color: #f5f2fa;
+    -fx-background-radius: 10px;
+    -fx-padding: 5px;
+}
+
+.ai-buttons-group .template-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: #5a4a7a;
+    -fx-font-size: 14px;
+}
+
+.ai-buttons-group .template-button:hover {
+    -fx-background-color: #e8e2f5;
+    -fx-text-fill: #3a2d5a;
+}
+
+.ai-status-on {
+    -fx-text-fill: #27ae60;
+    -fx-font-size: 14px;
+}
+
+.ai-status-off {
+    -fx-text-fill: #e74c3c;
+    -fx-font-size: 14px;
+}
+
+.ai-model-label {
+    -fx-font-size: 12px;
+    -fx-text-fill: #6a5688;
 }

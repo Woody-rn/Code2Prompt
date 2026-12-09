@@ -8,9 +8,9 @@ import ru.npepub.model.Chunk;
 public interface ChunkFormatter {
 
     /**
-     * @param chunk     chunk to format
-     * @param separator separator to use between files
-     * @return formatted string with file headers and contents
+     * @param chunk           chunk to format
+     * @param withLineNumbers whether to prepend line numbers to each line
+     * @return formatted string with XML file tags and contents
      */
-    String format(Chunk chunk, String separator);
+    String format(Chunk chunk, boolean withLineNumbers);
 }

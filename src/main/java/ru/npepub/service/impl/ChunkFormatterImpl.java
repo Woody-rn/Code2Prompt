@@ -6,48 +6,38 @@ import ru.npepub.model.FileInfo;
 import ru.npepub.service.ChunkFormatter;
 
 /**
- * Formats chunks with separators and relative file paths.
- * Split files include part markers: [ЧАСТЬ 1/3], [ПРОДОЛЖЕНИЕ 2/3], [ОКОНЧАНИЕ 3/3].
+ * Formats chunks using XML <file path="..."> tags for optimal LLM parsing.
  */
 @C2PComponent
 class ChunkFormatterImpl implements ChunkFormatter {
 
     @Override
-    public String format(Chunk chunk, String separator) {
+    public String format(Chunk chunk, boolean withLineNumbers) {
         StringBuilder sb = new StringBuilder();
 
         for (FileInfo file : chunk.files()) {
-            sb.append(separator).append("\n");
-            sb.append("File: ").append(file.relativePath());
-            appendSplitMarker(file, sb);
-            sb.append("\n").append(separator).append("\n");
-            sb.append(file.content()).append("\n");
+            String normalizedPath = file.relativePath().toString().replace('\\', '/');
+            sb.append("<file path=\"").append(normalizedPath).append("\">\n");
+
+            if (withLineNumbers) {
+                appendWithLineNumbers(file.content(), sb);
+            } else {
+                sb.append(file.content());
+                if (!file.content().endsWith("\n")) {
+                    sb.append("\n");
+                }
+            }
+
+            sb.append("</file>\n\n");
         }
 
         return sb.toString();
     }
 
-    private void appendSplitMarker(FileInfo file, StringBuilder sb) {
-        if (file.isSplit()) {
-            if (file.partIndex() == 1) {
-                sb.append(" [ЧАСТЬ ")
-                        .append(file.partIndex())
-                        .append("/")
-                        .append(file.totalParts())
-                        .append("]");
-            } else if (file.partIndex() == file.totalParts()) {
-                sb.append(" [ОКОНЧАНИЕ ")
-                        .append(file.partIndex())
-                        .append("/")
-                        .append(file.totalParts())
-                        .append("]");
-            } else {
-                sb.append(" [ПРОДОЛЖЕНИЕ ")
-                        .append(file.partIndex())
-                        .append("/")
-                        .append(file.totalParts())
-                        .append("]");
-            }
+    private void appendWithLineNumbers(String content, StringBuilder sb) {
+        String[] lines = content.split("\r?\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            sb.append(String.format("%4d | %s%n", i + 1, lines[i]));
         }
     }
 }

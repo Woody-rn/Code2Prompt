@@ -24,7 +24,6 @@ import java.util.stream.Stream;
 class OutputWriterImpl implements OutputWriter {
 
     private static final Logger log = LoggerFactory.getLogger(OutputWriterImpl.class);
-    private static final String FILE_PREFIX = "code2prompt_part";
 
     @C2PInject
     private ChunkFormatter formatter;
@@ -32,7 +31,7 @@ class OutputWriterImpl implements OutputWriter {
     private PathResolver pathResolver;
 
     @Override
-    public List<Path> write(List<Chunk> chunks, Path outputDir, String separator) {
+    public List<Path> write(List<Chunk> chunks, Path outputDir, boolean withLineNumbers) {
         log.info("Writing {} chunks to {}", chunks.size(), outputDir);
 
         createDirectories(outputDir);
@@ -41,7 +40,7 @@ class OutputWriterImpl implements OutputWriter {
         List<Path> createdFiles = new ArrayList<>();
         for (Chunk chunk : chunks) {
             Path outputFile = pathResolver.resolve(outputDir, chunk.index());
-            writeToFile(outputFile, chunk, separator);
+            writeToFile(outputFile, chunk, withLineNumbers);
             log.info("Written: {} ({} symbols)", outputFile.getFileName(), chunk.totalSize());
             createdFiles.add(outputFile);
         }
@@ -79,8 +78,8 @@ class OutputWriterImpl implements OutputWriter {
         }
     }
 
-    private void writeToFile(Path filePath, Chunk chunk, String separator) {
-        String formatted = formatter.format(chunk, separator);
+    private void writeToFile(Path filePath, Chunk chunk, boolean withLineNumbers) {
+        String formatted = formatter.format(chunk, withLineNumbers);
         try {
             Files.writeString(filePath, formatted);
         } catch (IOException e) {
