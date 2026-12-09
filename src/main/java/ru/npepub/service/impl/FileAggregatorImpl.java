@@ -11,8 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Splits files into chunks by symbol limit.
- * Supports per-file mode where each file becomes a single chunk.
+ * Packs whole files into chunks respecting the symbol limit.
+ * Never splits a single file across multiple chunks.
  */
 @C2PComponent
 class FileAggregatorImpl implements FileAggregator {
@@ -21,11 +21,10 @@ class FileAggregatorImpl implements FileAggregator {
 
     private static final int HEADER_BASE_SIZE = 80;
     private static final int CHUNK_FILL_THRESHOLD = 95;
-    private static final int SPLIT_SAFETY_MARGIN = 100;
 
     @Override
     public List<Chunk> aggregate(List<FileInfo> files, int symbolLimit, boolean oneFilePerChunk) {
-        log.info("Aggregating {} files with limit {} symbols, oneFilePerChunk={}",
+        log.info("Aggregating {} whole files with limit {} symbols, oneFilePerChunk={}",
                 files.size(), symbolLimit, oneFilePerChunk);
 
         if (files.isEmpty()) {
@@ -33,8 +32,12 @@ class FileAggregatorImpl implements FileAggregator {
             return List.of();
         }
 
+        if (symbolLimit <= HEADER_BASE_SIZE) {
+            throw new IllegalArgumentException("Symbol limit too small: " + symbolLimit);
+        }
+
         List<Chunk> chunks = oneFilePerChunk
-                ? aggregatePerFile(files, symbolLimit)
+                ? aggregatePerFile(files)
                 : aggregateByLimit(files, symbolLimit);
 
         logAggregationResult(chunks);
@@ -42,25 +45,22 @@ class FileAggregatorImpl implements FileAggregator {
     }
 
     /**
-     * Each file goes into its own chunk. Large files are split.
+     * Each whole file goes into its own chunk.
      */
-    private List<Chunk> aggregatePerFile(List<FileInfo> files, int symbolLimit) {
-        List<Chunk> chunks = new ArrayList<>();
+    private List<Chunk> aggregatePerFile(List<FileInfo> files) {
+        List<Chunk> chunks = new ArrayList<>(files.size());
         int chunkIndex = 1;
 
         for (FileInfo file : files) {
-            List<FileInfo> parts = splitIfNeeded(file, symbolLimit);
-            for (FileInfo part : parts) {
-                chunks.add(createChunk(chunkIndex++, List.of(part)));
-            }
+            chunks.add(createChunk(chunkIndex++, List.of(file)));
         }
 
         return chunks;
     }
 
     /**
-     * Files are packed into chunks until the limit is reached.
-     * Files exceeding the limit are split across multiple chunks.
+     * Whole files are packed into chunks until the limit is reached.
+     * If a file does not fit into the current chunk, a new chunk is started.
      */
     private List<Chunk> aggregateByLimit(List<FileInfo> files, int symbolLimit) {
         List<Chunk> chunks = new ArrayList<>();
@@ -69,25 +69,26 @@ class FileAggregatorImpl implements FileAggregator {
         int chunkIndex = 1;
 
         for (FileInfo file : files) {
-            List<FileInfo> parts = splitIfNeeded(file, symbolLimit);
+            int fileSize = calculateTotalSize(file);
 
-            for (FileInfo part : parts) {
-                int partSize = calculateTotalSize(part);
+            if (fileSize > symbolLimit) {
+                log.warn("File '{}' ({} symbols) exceeds limit {} — placing whole file into a dedicated chunk",
+                        file.relativePath(), fileSize, symbolLimit);
+            }
 
-                if (!currentFiles.isEmpty() && currentSize + partSize > symbolLimit) {
-                    chunks.add(createChunk(chunkIndex++, List.copyOf(currentFiles)));
-                    currentFiles = new ArrayList<>();
-                    currentSize = 0;
-                }
+            if (!currentFiles.isEmpty() && currentSize + fileSize > symbolLimit) {
+                chunks.add(createChunk(chunkIndex++, List.copyOf(currentFiles)));
+                currentFiles = new ArrayList<>();
+                currentSize = 0;
+            }
 
-                currentFiles.add(part);
-                currentSize += partSize;
+            currentFiles.add(file);
+            currentSize += fileSize;
 
-                if (currentSize >= symbolLimit * CHUNK_FILL_THRESHOLD / 100) {
-                    chunks.add(createChunk(chunkIndex++, List.copyOf(currentFiles)));
-                    currentFiles = new ArrayList<>();
-                    currentSize = 0;
-                }
+            if (currentSize >= symbolLimit * CHUNK_FILL_THRESHOLD / 100) {
+                chunks.add(createChunk(chunkIndex++, List.copyOf(currentFiles)));
+                currentFiles = new ArrayList<>();
+                currentSize = 0;
             }
         }
 
@@ -96,40 +97,6 @@ class FileAggregatorImpl implements FileAggregator {
         }
 
         return chunks;
-    }
-
-    /**
-     * Splits file into parts if it exceeds the limit, otherwise returns single-element list.
-     */
-    private List<FileInfo> splitIfNeeded(FileInfo file, int symbolLimit) {
-        if (calculateTotalSize(file) <= symbolLimit) {
-            return List.of(file);
-        }
-
-        int partLimit = calculatePartLimit(symbolLimit);
-        if (partLimit <= 0) {
-            log.warn("Symbol limit {} is too small to split file: {}",
-                    symbolLimit, file.relativePath());
-            throw new IllegalArgumentException(
-                    "Symbol limit too small for file: " + file.relativePath());
-        }
-
-        return splitIntoParts(file, partLimit);
-    }
-
-    private List<FileInfo> splitIntoParts(FileInfo file, int partLimit) {
-        String content = file.content();
-        int totalParts = (int) Math.ceil((double) content.length() / partLimit);
-        List<FileInfo> parts = new ArrayList<>(totalParts);
-
-        for (int i = 0; i < totalParts; i++) {
-            int start = i * partLimit;
-            int end = Math.min(start + partLimit, content.length());
-            parts.add(FileInfo.split(file, content.substring(start, end), i + 1, totalParts));
-        }
-
-        log.debug("Split '{}' into {} parts", file.relativePath(), totalParts);
-        return parts;
     }
 
     private Chunk createChunk(int index, List<FileInfo> files) {
@@ -141,10 +108,6 @@ class FileAggregatorImpl implements FileAggregator {
 
     private int calculateTotalSize(FileInfo file) {
         return file.size() + estimateHeaderSize(file);
-    }
-
-    private int calculatePartLimit(int symbolLimit) {
-        return symbolLimit - HEADER_BASE_SIZE - SPLIT_SAFETY_MARGIN;
     }
 
     private int estimateHeaderSize(FileInfo file) {
