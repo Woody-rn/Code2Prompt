@@ -12,7 +12,7 @@
   ],
   "content_scripts": [
     {
-      "matches": ["https://google.com/*"],
+      "matches": ["https://www.google.com/*"],
       "js": ["dist/interceptor.js"],
       "world": "MAIN",
       "run_at": "document_start"

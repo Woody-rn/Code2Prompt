@@ -370,7 +370,7 @@ public class DashboardController {
             setStatusBar(messages.getString("status.server.stopped"));
         } else if (lastRequest != null && projectInfo != null) {
             try {
-                serverLauncher.start(Path.of(lastRequest.outputPath()), projectInfo);
+                serverLauncher.start(Path.of(lastRequest.sourcePath()), Path.of(lastRequest.outputPath()), projectInfo);
                 updateServerUI(true);
                 setStatusBar(messages.getString("status.server.started"));
             } catch (Exception e) {

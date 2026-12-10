@@ -23,7 +23,7 @@
 - [x] Упаковка системного промпта в отдельный файл `prompt.txt`.
 - [x] Отказ от разрезания файлов на части и переход на XML-разметку `<file>`.
 - [x] Добавление настраиваемой нумерации строк в `AppConfig` и `ChunkFormatterImpl`.
-- [ ] Прототип агентского цикла (`interceptor.js` + `Jsoup` + `read_file` / `patch_file`).
+- [x] Прототип агентского цикла (`interceptor.js` + `Jsoup` + `read_file` / `patch_file`).
 - [ ] Настройки чат-шаблонов в `chrome.storage.local` внутри панели расширения.
 - [ ] Миграция бэкенда с JavaFX + самописного DI на **Micronaut 4.10** + **GraalVM Native Image** (единый `.exe` бинарник).
 - [ ] Замена JavaFX UI на встроенный **Web UI** (`localhost:9090/`) с выбором папки проекта, деревом файлов, SSE-логом шагов агента и просмотром Diff.

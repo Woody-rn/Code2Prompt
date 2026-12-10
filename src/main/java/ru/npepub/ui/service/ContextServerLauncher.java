@@ -26,13 +26,13 @@ public class ContextServerLauncher {
     private ContextServer contextServer;
 
     /** Starts the server serving chunk files from the output directory. */
-    public void start(Path outputDir, ProjectInfo projectInfo) throws Exception {
+    public void start(Path sourceDir, Path outputDir, ProjectInfo projectInfo) throws Exception {
         List<Path> files = Files.list(outputDir)
                 .filter(f -> f.getFileName().toString().startsWith(Code2PromptPaths.CHUNK_FILE_PREFIX))
                 .sorted()
                 .collect(Collectors.toList());
 
-        contextServer.start(9090, files, projectInfo);
+        contextServer.start(9090, files, projectInfo, sourceDir);
     }
 
     /** Stops the running server. */
