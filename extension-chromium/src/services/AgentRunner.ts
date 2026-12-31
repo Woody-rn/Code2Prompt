@@ -119,4 +119,9 @@ export class AgentRunner {
             this.logs.pop();
         }
     }
+
+    clearLogs(): void {
+        this.logs = [];
+        this.onStateChange(false);
+    }
 }
