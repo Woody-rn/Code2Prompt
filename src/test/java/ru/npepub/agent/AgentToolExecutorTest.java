@@ -3,6 +3,7 @@ package ru.npepub.agent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import ru.npepub.di.ContainerDI;
 import ru.npepub.dto.AgentStepResponse;
 import ru.npepub.dto.AgentToolCall;
 
@@ -18,7 +19,8 @@ class AgentToolExecutorTest {
 
     @BeforeEach
     void setUp() {
-        executor = new AgentToolExecutor();
+        ContainerDI container = new ContainerDI();
+        executor = container.get(AgentToolExecutor.class);
     }
 
     @Test
@@ -30,7 +32,7 @@ class AgentToolExecutorTest {
 
         assertThat(res.status()).isEqualTo("continue");
         assertThat(res.replyFilename()).isEqualTo("tool_read_file.txt");
-        assertThat(res.replyContent()).contains("<file path=\"Hello.java\">");
+        assertThat(res.replyContent()).contains("<file path=\"Hello.java\" lines=\"1-3\" totalLines=\"3\">");
         assertThat(res.replyContent()).contains("   1 | package demo;");
         assertThat(res.replyContent()).contains("   3 | class Hello {}");
     }
@@ -53,41 +55,50 @@ class AgentToolExecutorTest {
     }
 
     @Test
-    void shouldReturnErrorWhenPatchMatchesMultipleTimes(@TempDir Path projectDir) throws Exception {
-        Path file = projectDir.resolve("Dup.java");
-        Files.writeString(file, "int a = 1;\nint a = 1;\n");
+    void shouldPreventOverwritingExistingFileWithoutFlag(@TempDir Path projectDir) throws Exception {
+        Path file = projectDir.resolve("Existing.java");
+        Files.writeString(file, "original");
 
-        AgentToolCall call = new AgentToolCall("patch_file", Map.of(
-                "path", "Dup.java",
-                "search", "int a = 1;",
-                "replace", "int a = 2;"
+        AgentToolCall blocked = new AgentToolCall("write_file", Map.of(
+                "path", "Existing.java",
+                "content", "new content"
         ), null);
+        assertThat(executor.execute(projectDir, blocked).status()).isEqualTo("error");
+        assertThat(Files.readString(file)).isEqualTo("original");
 
-        AgentStepResponse res = executor.execute(projectDir, call);
-
-        assertThat(res.status()).isEqualTo("error");
-        assertThat(res.replyContent()).contains("matched multiple times");
+        AgentToolCall allowed = new AgentToolCall("write_file", Map.of(
+                "path", "Existing.java",
+                "content", "new content",
+                "overwrite", true
+        ), null);
+        assertThat(executor.execute(projectDir, allowed).status()).isEqualTo("continue");
+        assertThat(Files.readString(file)).isEqualTo("new content");
     }
 
     @Test
-    void shouldWriteNewFileWithNestedDirectories(@TempDir Path projectDir) throws Exception {
-        AgentToolCall call = new AgentToolCall("write_file", Map.of(
-                "path", "sub/dir/NewFile.txt",
-                "content", "hello agent"
-        ), null);
+    void shouldListFilesAndSearchCode(@TempDir Path projectDir) throws Exception {
+        Files.createDirectories(projectDir.resolve("src"));
+        Files.writeString(projectDir.resolve("src/App.java"), "public class App {\n    void runAgent() {}\n}");
 
-        AgentStepResponse res = executor.execute(projectDir, call);
+        AgentStepResponse listRes = executor.execute(projectDir, new AgentToolCall("list_files", Map.of(), null));
+        assertThat(listRes.status()).isEqualTo("continue");
+        assertThat(listRes.replyContent()).contains("src/App.java");
 
-        assertThat(res.status()).isEqualTo("continue");
-        assertThat(Files.readString(projectDir.resolve("sub/dir/NewFile.txt"))).isEqualTo("hello agent");
+        AgentStepResponse searchRes = executor.execute(projectDir, new AgentToolCall("search_code", Map.of("query", "runAgent"), null));
+        assertThat(searchRes.status()).isEqualTo("continue");
+        assertThat(searchRes.replyContent()).contains("src/App.java:2: void runAgent() {}");
+    }
+
+    @Test
+    void shouldBlockDisallowedCommands(@TempDir Path projectDir) {
+        AgentStepResponse res = executor.execute(projectDir, new AgentToolCall("run_command", Map.of("command", "rm -rf /"), null));
+        assertThat(res.status()).isEqualTo("error");
+        assertThat(res.replyContent()).contains("Command is not allowed");
     }
 
     @Test
     void shouldBlockPathTraversalOutsideProjectRoot(@TempDir Path projectDir) {
-        AgentToolCall call = new AgentToolCall("read_file", Map.of("path", "../secret.txt"), null);
-
-        AgentStepResponse res = executor.execute(projectDir, call);
-
+        AgentStepResponse res = executor.execute(projectDir, new AgentToolCall("read_file", Map.of("path", "../secret.txt"), null));
         assertThat(res.status()).isEqualTo("error");
         assertThat(res.replyContent()).contains("Access denied outside project root");
     }
