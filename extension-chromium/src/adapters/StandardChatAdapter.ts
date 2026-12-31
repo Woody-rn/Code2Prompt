@@ -1,3 +1,4 @@
+import { HumanSimulator } from '../utils/HumanSimulator';
 import { BaseChatAdapter } from './BaseChatAdapter';
 
 export class StandardChatAdapter extends BaseChatAdapter {
@@ -12,7 +13,7 @@ export class StandardChatAdapter extends BaseChatAdapter {
         );
     }
 
-    clickSend(): boolean {
+    async clickSend(): Promise<boolean> {
         const root = this.findComposerRoot();
         const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
         const sendBtn = buttons.find((btn) => {
@@ -21,7 +22,7 @@ export class StandardChatAdapter extends BaseChatAdapter {
         });
 
         if (sendBtn) {
-            sendBtn.click();
+            await HumanSimulator.humanClick(sendBtn);
             return true;
         }
         return false;

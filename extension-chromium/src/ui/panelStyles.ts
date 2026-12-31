@@ -190,8 +190,18 @@ function renderTabContent(state: PanelViewState): string {
         <textarea id="set-prefix" rows="2">${escapeHtml(state.settings.partPrefixTemplate)}</textarea>
         <label>Шаблон последней части:</label>
         <textarea id="set-final" rows="2">${escapeHtml(state.settings.finalPartTemplate)}</textarea>
-        <label>Задержка отправки (мс):</label>
-        <input id="set-delay" type="number" value="${state.settings.autoSendDelayMs}" />
+        <label>Пауза человека мин / макс (мс):</label>
+        <div style="display:flex;gap:6px;">
+          <input id="set-min-delay" type="number" value="${state.settings.minHumanDelayMs}" />
+          <input id="set-max-delay" type="number" value="${state.settings.maxHumanDelayMs}" />
+        </div>
+        <label>Таймаут загрузки файла (мс):</label>
+        <input id="set-upload-timeout" type="number" value="${state.settings.uploadFallbackTimeoutMs}" />
+        <label>Повтор клика (мс) / макс. попыток:</label>
+        <div style="display:flex;gap:6px;">
+          <input id="set-retry-ms" type="number" value="${state.settings.sendRetryIntervalMs}" />
+          <input id="set-retry-max" type="number" value="${state.settings.maxSendRetries}" />
+        </div>
         <label>Макс. шагов агента подряд:</label>
         <input id="set-steps" type="number" value="${state.settings.maxAgentSteps}" />
         <button class="btn btn-success" id="btn-save-settings">💾 Сохранить настройки</button>

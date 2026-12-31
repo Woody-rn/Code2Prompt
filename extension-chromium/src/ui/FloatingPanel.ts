@@ -4,6 +4,7 @@ import {BackendClient} from '../services/BackendClient';
 import {SettingsStore} from '../services/SettingsStore';
 import {AttachableFile, ChatSettings, ContextPart, DEFAULT_CHAT_SETTINGS} from '../types';
 import {renderPanelHtml, TabId} from './panelStyles';
+import {HumanSimulator} from "../utils/HumanSimulator";
 
 const POS_STORAGE_KEY = 'c2p_panel_pos';
 
@@ -28,7 +29,10 @@ export class FloatingPanel {
             adapter,
             api,
             () => this.settings,
-            () => this.render()
+            (switchToAgentTab) => {
+                if (switchToAgentTab) this.activeTab = 'agent';
+                this.render();
+            }
         );
     }
 
@@ -166,7 +170,7 @@ export class FloatingPanel {
         this.setStatus(ok ? `✓ Прикреплено файлов: ${files.length}` : '⚠ Поле загрузки файлов не найдено');
     }
 
-    private sendCurrentTextPart(): void {
+    private async sendCurrentTextPart(): Promise<void> {
         const input = this.adapter.getInput();
         if (!input) {
             this.setStatus('⚠ Поле ввода не найдено');
@@ -175,13 +179,12 @@ export class FloatingPanel {
         const text = this.formatPartText(this.currentPartIdx);
         this.adapter.setInputValue(input, text);
 
-        setTimeout(() => {
-            this.adapter.clickSend();
-            if (this.currentPartIdx < this.parts.length - 1) {
-                this.currentPartIdx++;
-                this.render();
-            }
-        }, this.settings.autoSendDelayMs);
+        await HumanSimulator.randomPause(this.settings.minHumanDelayMs, this.settings.maxHumanDelayMs);
+        await this.adapter.clickSend();
+        if (this.currentPartIdx < this.parts.length - 1) {
+            this.currentPartIdx++;
+            this.render();
+        }
     }
 
     private setStatus(text: string): void {
@@ -225,19 +228,27 @@ export class FloatingPanel {
         });
 
         this.root.getElementById('btn-attach')?.addEventListener('click', () => void this.attachAllFiles());
-        this.root.getElementById('btn-send-text')?.addEventListener('click', () => this.sendCurrentTextPart());
-        this.root.getElementById('btn-toggle-agent')?.addEventListener('click', () => this.agent.toggle());
+        this.root.getElementById('btn-send-text')?.addEventListener('click', () => void this.sendCurrentTextPart());
+        this.root.getElementById('btn-toggle-agent')?.addEventListener('click', () => void this.agent.toggle());
 
         this.root.getElementById('btn-save-settings')?.addEventListener('click', async () => {
             const prefix = (this.root.getElementById('set-prefix') as HTMLTextAreaElement).value;
             const finalTpl = (this.root.getElementById('set-final') as HTMLTextAreaElement).value;
-            const delay = Number((this.root.getElementById('set-delay') as HTMLInputElement).value) || 600;
-            const steps = Number((this.root.getElementById('set-steps') as HTMLInputElement).value) || 5;
+            const minDelay = Number((this.root.getElementById('set-min-delay') as HTMLInputElement).value) || 650;
+            const maxDelay = Number((this.root.getElementById('set-max-delay') as HTMLInputElement).value) || 1450;
+            const uploadTimeout = Number((this.root.getElementById('set-upload-timeout') as HTMLInputElement).value) || 4500;
+            const retryMs = Number((this.root.getElementById('set-retry-ms') as HTMLInputElement).value) || 500;
+            const retryMax = Number((this.root.getElementById('set-retry-max') as HTMLInputElement).value) || 6;
+            const steps = Number((this.root.getElementById('set-steps') as HTMLInputElement).value) || 8;
 
             this.settings = {
                 partPrefixTemplate: prefix,
                 finalPartTemplate: finalTpl,
-                autoSendDelayMs: delay,
+                minHumanDelayMs: minDelay,
+                maxHumanDelayMs: maxDelay,
+                uploadFallbackTimeoutMs: uploadTimeout,
+                sendRetryIntervalMs: retryMs,
+                maxSendRetries: retryMax,
                 maxAgentSteps: steps
             };
             await this.store.save(this.settings);
