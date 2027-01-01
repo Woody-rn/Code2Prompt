@@ -2,7 +2,7 @@ package ru.npepub.agent.tool;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.npepub.di.api.C2PComponent;
+import jakarta.inject.Singleton;
 import ru.npepub.dto.AgentStepResponse;
 
 import java.io.BufferedReader;
@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Executes allowlisted build, test, or read-only git commands inside the project root directory.
  */
-@C2PComponent
+@Singleton
 public class RunCommandTool implements AgentToolHandler {
 
     private static final Logger log = LoggerFactory.getLogger(RunCommandTool.class);

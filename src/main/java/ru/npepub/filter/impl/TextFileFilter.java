@@ -2,7 +2,7 @@ package ru.npepub.filter.impl;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.npepub.di.api.C2PComponent;
+import jakarta.inject.Singleton;
 import ru.npepub.filter.FileFilter;
 
 import java.io.IOException;
@@ -14,7 +14,7 @@ import java.util.Optional;
 /**
  * Accepts only valid UTF-8 text files.
  */
-@C2PComponent
+@Singleton
 class TextFileFilter implements FileFilter {
 
     private static final Logger log = LoggerFactory.getLogger(TextFileFilter.class);

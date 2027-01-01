@@ -1,7 +1,7 @@
 package ru.npepub.filter.impl;
 
 import ru.npepub.config.FilterConfig;
-import ru.npepub.di.api.C2PComponent;
+import jakarta.inject.Singleton;
 import ru.npepub.exception.FilterMisuseException;
 import ru.npepub.filter.ConfigurableFilter;
 import ru.npepub.filter.FileFilter;
@@ -11,7 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.util.List;
 
-@C2PComponent
+@Singleton
 class PatternFilter implements FileFilter, ConfigurableFilter {
 
     private List<PathMatcher> matchers = List.of();

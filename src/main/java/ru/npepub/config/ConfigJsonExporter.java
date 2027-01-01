@@ -1,24 +1,23 @@
 package ru.npepub.config;
 
-import ru.npepub.di.api.C2PComponent;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import jakarta.inject.Singleton;
 
 /**
  * Exports and imports AppConfig as JSON using Jackson.
  */
-@C2PComponent
+@Singleton
 public class ConfigJsonExporter {
 
-    ObjectMapper mapper = new ObjectMapper()
-            .rebuild()
-            .enable(SerializationFeature.INDENT_OUTPUT)
-            .build();
+    private static final ObjectMapper MAPPER = new ObjectMapper()
+            .enable(SerializationFeature.INDENT_OUTPUT);
+
 
     /** Serializes config to JSON string. */
     public String toJson(AppConfig config) {
         try {
-            return mapper.writeValueAsString(config);
+            return MAPPER.writeValueAsString(config);
         } catch (Exception e) {
             throw new RuntimeException("Failed to serialize config", e);
         }
@@ -27,7 +26,7 @@ public class ConfigJsonExporter {
     /** Deserializes config from JSON string. */
     public AppConfig fromJson(String json) {
         try {
-            return mapper.readValue(json, AppConfig.class);
+            return MAPPER.readValue(json, AppConfig.class);
         } catch (Exception e) {
             throw new RuntimeException("Failed to deserialize config", e);
         }

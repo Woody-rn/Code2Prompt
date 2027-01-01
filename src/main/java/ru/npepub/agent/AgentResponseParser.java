@@ -1,18 +1,19 @@
 package ru.npepub.agent;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.npepub.di.api.C2PComponent;
+import jakarta.inject.Singleton;
 import ru.npepub.dto.AgentToolCall;
-import tools.jackson.databind.ObjectMapper;
+
 
 /**
  * Extracts and deserializes structured {@link AgentToolCall} commands from raw HTML chat responses.
  */
-@C2PComponent
+@Singleton
 public class AgentResponseParser {
 
     private static final Logger log = LoggerFactory.getLogger(AgentResponseParser.class);

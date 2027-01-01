@@ -1,12 +1,12 @@
 package ru.npepub.ai;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ru.npepub.config.ConfigPort;
-import ru.npepub.di.api.C2PComponent;
-import ru.npepub.di.api.C2PInject;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -17,12 +17,12 @@ import java.time.Duration;
 /**
  * Implementation of PromptAssistant using Ollama REST API.
  */
-@C2PComponent
+@Singleton
 class PromptAssistantOllama implements PromptAssistant {
 
     private static final Logger log = LoggerFactory.getLogger(PromptAssistantOllama.class);
 
-    @C2PInject
+    @Inject
     private ConfigPort configPort;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -100,7 +100,7 @@ class PromptAssistantOllama implements PromptAssistant {
             }
 
             JsonNode node = mapper.readTree(response.body());
-            return node.get("response").asString();
+            return node.get("response").asText();
         } catch (Exception e) {
             log.error("Failed to generate assistant response", e);
             return "";

@@ -1,6 +1,6 @@
 package ru.npepub.agent.tool;
 
-import ru.npepub.di.api.C2PComponent;
+import jakarta.inject.Singleton;
 
 import java.nio.file.Path;
 import java.util.Set;
@@ -8,7 +8,7 @@ import java.util.Set;
 /**
  * Provides path traversal protection, ignored-directory filtering, and line-number stripping helpers.
  */
-@C2PComponent
+@Singleton
 public class ProjectPathGuard {
 
     private static final Set<String> IGNORED_DIRS = Set.of(

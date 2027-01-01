@@ -1,7 +1,7 @@
 package ru.npepub.agent.tool;
 
-import ru.npepub.di.api.C2PComponent;
-import ru.npepub.di.api.C2PInject;
+import jakarta.inject.Singleton;
+import jakarta.inject.Inject;
 import ru.npepub.dto.AgentStepResponse;
 
 import java.nio.file.Files;
@@ -15,12 +15,12 @@ import java.util.stream.Stream;
 /**
  * Performs a case-insensitive substring search across project source files.
  */
-@C2PComponent
+@Singleton
 public class SearchCodeTool implements AgentToolHandler {
 
     private static final int MAX_SEARCH_MATCHES = 50;
 
-    @C2PInject
+    @Inject
     private ProjectPathGuard pathGuard;
 
     @Override

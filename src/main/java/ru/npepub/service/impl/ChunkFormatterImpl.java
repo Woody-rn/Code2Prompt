@@ -1,6 +1,6 @@
 package ru.npepub.service.impl;
 
-import ru.npepub.di.api.C2PComponent;
+import jakarta.inject.Singleton;
 import ru.npepub.model.Chunk;
 import ru.npepub.model.FileInfo;
 import ru.npepub.service.ChunkFormatter;
@@ -8,7 +8,7 @@ import ru.npepub.service.ChunkFormatter;
 /**
  * Formats chunks using XML <file path="..."> tags for optimal LLM parsing.
  */
-@C2PComponent
+@Singleton
 class ChunkFormatterImpl implements ChunkFormatter {
 
     @Override

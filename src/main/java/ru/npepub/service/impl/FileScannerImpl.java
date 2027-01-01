@@ -4,8 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ru.npepub.config.ConfigPort;
 import ru.npepub.config.FilterConfig;
-import ru.npepub.di.api.C2PComponent;
-import ru.npepub.di.api.C2PInject;
+import jakarta.inject.Singleton;
+import jakarta.inject.Inject;
 import ru.npepub.exception.FilterMisuseException;
 import ru.npepub.filter.ConfigurableFilter;
 import ru.npepub.filter.DirectoryFilter;
@@ -23,16 +23,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-@C2PComponent
+@Singleton
 class FileScannerImpl implements FileScanner {
 
     private static final Logger log = LoggerFactory.getLogger(FileScannerImpl.class);
 
-    @C2PInject
+    @Inject
     private FileFilter fileFilter;
-    @C2PInject
+    @Inject
     private DirectoryFilter directoryFilter;
-    @C2PInject
+    @Inject
     private ConfigPort configPort;
 
     @Override

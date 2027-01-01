@@ -1,114 +1,60 @@
 plugins {
     id 'java'
-    id 'application'
-    id 'org.openjfx.javafxplugin' version '0.1.0'
+    id 'io.micronaut.application' version '4.5.3'
+    id 'com.gradleup.shadow' version '8.3.6'
 }
 
 group = 'ru.npepub'
-version = '1.4.0'
+version = '2.0.0'
 
-java {
-    sourceCompatibility = '21'
-    targetCompatibility = '21'
+repositories {
+    mavenCentral()
 }
 
-javafx {
-    version = '21.0.1'
-    modules = ['javafx.controls', 'javafx.fxml']
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+micronaut {
+    runtime('netty')
+    testRuntime('junit5')
+    processing {
+        incremental(true)
+        annotations('ru.npepub.*')
+    }
+}
+
+dependencies {
+    compileOnly 'org.projectlombok:lombok:1.18.36'
+    annotationProcessor 'org.projectlombok:lombok:1.18.36'
+
+    annotationProcessor 'io.micronaut:micronaut-http-validation'
+    annotationProcessor 'io.micronaut.serde:micronaut-serde-processor'
+
+    implementation 'io.micronaut:micronaut-http-server-netty'
+    implementation 'io.micronaut.serde:micronaut-serde-jackson'
+    implementation 'io.micronaut:micronaut-jackson-databind'
+    implementation 'org.jsoup:jsoup:1.18.3'
+    implementation 'org.slf4j:slf4j-api:2.0.16'
+    runtimeOnly 'ch.qos.logback:logback-classic:1.5.12'
+    runtimeOnly 'org.yaml:snakeyaml'
+
+    testCompileOnly 'org.projectlombok:lombok:1.18.36'
+    testAnnotationProcessor 'org.projectlombok:lombok:1.18.36'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.3'
+    testImplementation 'org.assertj:assertj-core:3.26.3'
+    testImplementation 'io.micronaut:micronaut-http-client'
 }
 
 application {
     mainClass = 'ru.npepub.Code2PromptApplication'
 }
 
-repositories {
-    mavenCentral()
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
 }
-
-dependencies {
-    compileOnly 'org.projectlombok:lombok:1.18.34'
-    annotationProcessor 'org.projectlombok:lombok:1.18.34'
-
-    implementation 'org.slf4j:slf4j-api:2.0.9'
-    implementation 'ch.qos.logback:logback-classic:1.4.14'
-    implementation 'tools.jackson.core:jackson-databind:3.2.2'
-
-    implementation 'org.jsoup:jsoup:1.18.3'
-
-    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
-    testImplementation 'org.assertj:assertj-core:3.25.3'
-
-    testCompileOnly 'org.projectlombok:lombok:1.18.34'
-    testAnnotationProcessor 'org.projectlombok:lombok:1.18.34'
-}
-
-tasks.register('fatJar', Jar) {
-    archiveClassifier = 'all'
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    manifest {
-        attributes 'Main-Class': 'ru.npepub.Code2PromptApplication'
-    }
-    from {
-        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
-    }
-    with jar
-}
-
-tasks.register('copyExtension', Copy) {
-    from('extension-chromium') {
-        include 'manifest.json', 'dist/**'
-    }
-    into layout.buildDirectory.dir('dist/extension-chromium')
-}
-
-tasks.register('jpackage', Exec) {
-    dependsOn 'fatJar'
-    workingDir = layout.buildDirectory.asFile.get()
-
-    def jarFile = layout.buildDirectory.file("libs/${project.name}-${version}-all.jar").get().asFile
-
-    commandLine = [
-            'jpackage',
-            '--input', 'libs',
-            '--dest', 'dist',
-            '--name', 'Code2Prompt',
-            '--main-jar', jarFile.name,
-            '--main-class', 'ru.npepub.Code2PromptApplication',
-            '--type', 'app-image',
-            '--runtime-image', "${System.getProperty('java.home')}",
-            '--icon', '../src/main/resources/icon.ico',
-            '--app-version', version,
-            '--vendor', 'Nikitin Ruslan',
-            '--copyright', 'Copyright (c) 2025 npepub.ru'
-    ]
-}
-
-tasks.register('zipApp', Zip) {
-    dependsOn 'jpackage', 'copyExtension'
-    from layout.buildDirectory.dir("dist/Code2Prompt")
-    from(layout.buildDirectory.dir("dist/extension-chromium")) {
-        into 'extension-chromium'
-    }
-    archiveFileName = "Code2Prompt-${version}-portable.zip"
-    destinationDirectory = layout.buildDirectory.dir("dist")
-}
-
-tasks.register('generateVersionFile') {
-    def versionFile = layout.buildDirectory.file('generated-resources/version.properties')
-    outputs.file(versionFile)
-    doLast {
-        versionFile.get().asFile.parentFile.mkdirs()
-        versionFile.get().asFile.text = "app.version=${project.version}\ngithub.api.url=https://api.github.com/repos/Woody-rn/Code2Prompt/releases/latest\n"
-    }
-}
-
-sourceSets.main.resources.srcDir layout.buildDirectory.dir('generated-resources')
-processResources.dependsOn generateVersionFile
 
 test {
     useJUnitPlatform()
-}
-
-tasks.withType(JavaExec).configureEach {
-    jvmArgs("-Dfile.encoding=UTF-8", "-Dsun.stdout.encoding=UTF-8", "-Dsun.stderr.encoding=UTF-8")
 }

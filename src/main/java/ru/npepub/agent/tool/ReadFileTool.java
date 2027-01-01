@@ -1,7 +1,7 @@
 package ru.npepub.agent.tool;
 
-import ru.npepub.di.api.C2PComponent;
-import ru.npepub.di.api.C2PInject;
+import jakarta.inject.Singleton;
+import jakarta.inject.Inject;
 import ru.npepub.dto.AgentStepResponse;
 
 import java.nio.file.Files;
@@ -12,10 +12,10 @@ import java.util.Map;
 /**
  * Reads a project file (optionally bounded by {@code startLine} and {@code endLine}) with line numbers.
  */
-@C2PComponent
+@Singleton
 public class ReadFileTool implements AgentToolHandler {
 
-    @C2PInject
+    @Inject
     private ProjectPathGuard pathGuard;
 
     @Override

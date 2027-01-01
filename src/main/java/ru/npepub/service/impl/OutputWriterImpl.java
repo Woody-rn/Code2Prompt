@@ -3,8 +3,8 @@ package ru.npepub.service.impl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ru.npepub.config.Code2PromptPaths;
-import ru.npepub.di.api.C2PComponent;
-import ru.npepub.di.api.C2PInject;
+import jakarta.inject.Singleton;
+import jakarta.inject.Inject;
 import ru.npepub.model.Chunk;
 import ru.npepub.service.ChunkFormatter;
 import ru.npepub.service.OutputWriter;
@@ -20,14 +20,14 @@ import java.util.stream.Stream;
 /**
  * Writes chunks to txt files on disk.
  */
-@C2PComponent
+@Singleton
 class OutputWriterImpl implements OutputWriter {
 
     private static final Logger log = LoggerFactory.getLogger(OutputWriterImpl.class);
 
-    @C2PInject
+    @Inject
     private ChunkFormatter formatter;
-    @C2PInject
+    @Inject
     private PathResolver pathResolver;
 
     @Override

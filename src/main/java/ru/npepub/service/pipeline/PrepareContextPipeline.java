@@ -2,8 +2,8 @@ package ru.npepub.service.pipeline;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.npepub.di.api.C2PComponent;
-import ru.npepub.di.api.C2PInject;
+import jakarta.inject.Singleton;
+import jakarta.inject.Inject;
 import ru.npepub.dto.PrepareRequest;
 import ru.npepub.model.Chunk;
 import ru.npepub.model.FileInfo;
@@ -18,14 +18,14 @@ import java.util.List;
  * Pipeline that prepares project files as context for AI models.
  * Provides three independent steps: scan, aggregate, write.
  */
-@C2PComponent
+@Singleton
 public class PrepareContextPipeline {
 
     private static final Logger log = LoggerFactory.getLogger(PrepareContextPipeline.class);
 
-    @C2PInject private FileScanner scanner;
-    @C2PInject private FileAggregator aggregator;
-    @C2PInject private OutputWriter writer;
+    @Inject private FileScanner scanner;
+    @Inject private FileAggregator aggregator;
+    @Inject private OutputWriter writer;
 
     /** Scans the source directory and returns found files. */
     public List<FileInfo> scan(PrepareRequest request) {

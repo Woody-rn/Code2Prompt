@@ -1,7 +1,7 @@
 package ru.npepub.agent.tool;
 
-import ru.npepub.di.api.C2PComponent;
-import ru.npepub.di.api.C2PInject;
+import jakarta.inject.Singleton;
+import jakarta.inject.Inject;
 import ru.npepub.dto.AgentStepResponse;
 
 import java.nio.file.Files;
@@ -14,12 +14,12 @@ import java.util.stream.Stream;
 /**
  * Lists relative file paths inside the project directory, skipping build and VCS folders.
  */
-@C2PComponent
+@Singleton
 public class ListFilesTool implements AgentToolHandler {
 
     private static final int MAX_LISTED_FILES = 500;
 
-    @C2PInject
+    @Inject
     private ProjectPathGuard pathGuard;
 
     @Override

@@ -1,7 +1,7 @@
 package ru.npepub.service.impl;
 
 import ru.npepub.config.Code2PromptPaths;
-import ru.npepub.di.api.C2PComponent;
+import jakarta.inject.Singleton;
 import ru.npepub.service.PathResolver;
 
 import java.nio.file.Path;
@@ -9,7 +9,7 @@ import java.nio.file.Path;
 /**
  * Resolves paths like: {outputDir}/code2prompt_part1.txt
  */
-@C2PComponent
+@Singleton
 class PathResolverImpl implements PathResolver {
 
     @Override

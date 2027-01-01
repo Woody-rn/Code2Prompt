@@ -1,7 +1,7 @@
 package ru.npepub.agent.tool;
 
-import ru.npepub.di.api.C2PComponent;
-import ru.npepub.di.api.C2PInject;
+import jakarta.inject.Singleton;
+import jakarta.inject.Inject;
 import ru.npepub.dto.AgentStepResponse;
 
 import java.nio.file.Files;
@@ -11,10 +11,10 @@ import java.util.Map;
 /**
  * Creates a new file, or overwrites an existing file only when {@code overwrite=true} is explicitly passed.
  */
-@C2PComponent
+@Singleton
 public class WriteFileTool implements AgentToolHandler {
 
-    @C2PInject
+    @Inject
     private ProjectPathGuard pathGuard;
 
     @Override

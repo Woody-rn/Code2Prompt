@@ -1,20 +1,20 @@
 package ru.npepub.filter.impl;
 
+import io.micronaut.context.annotation.Primary;
 import ru.npepub.config.FilterConfig;
-import ru.npepub.di.api.C2PComponent;
-import ru.npepub.di.api.C2PInject;
-import ru.npepub.di.api.C2PPrimary;
+import jakarta.inject.Singleton;
+import jakarta.inject.Inject;
 import ru.npepub.filter.ConfigurableFilter;
 import ru.npepub.filter.FileFilter;
 
 import java.nio.file.Path;
 import java.util.List;
 
-@C2PComponent
-@C2PPrimary
+@Singleton
+@Primary
 class CompositeFileFilter implements FileFilter, ConfigurableFilter {
 
-    @C2PInject
+    @Inject
     private List<FileFilter> filters;
 
     @Override

@@ -1,0 +1,25 @@
+micronaut:
+  application:
+    name: code2prompt
+  server:
+    port: 9090
+    cors:
+      enabled: true
+      configurations:
+        all:
+          allowed-origins:
+            - "https://gemini.google.com"
+            - "https://chat.deepseek.com"
+            - "https://google.com"
+            - "http://localhost:5173"
+          allowed-methods:
+            - GET
+            - POST
+            - DELETE
+            - OPTIONS
+  router:
+    static-resources:
+      default:
+        enabled: true
+        mapping: "/**"
+        paths: "classpath:public"

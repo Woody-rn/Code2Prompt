@@ -1,10 +1,10 @@
 package ru.npepub.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.npepub.di.api.C2PComponent;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.SerializationFeature;
+import jakarta.inject.Singleton;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,7 +12,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-@C2PComponent
+@Singleton
 class ConfigPortImpl implements ConfigPort {
 
     private static final Logger log = LoggerFactory.getLogger(ConfigPortImpl.class);
@@ -20,9 +20,7 @@ class ConfigPortImpl implements ConfigPort {
     private static final Path CONFIG_FILE = Code2PromptPaths.CONFIG_FILE;
 
     private final ObjectMapper mapper = new ObjectMapper()
-            .rebuild()
-            .enable(SerializationFeature.INDENT_OUTPUT)
-            .build();
+            .enable(SerializationFeature.INDENT_OUTPUT);
 
     @Override
     public AppConfig load() {

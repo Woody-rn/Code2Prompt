@@ -1,7 +1,7 @@
 package ru.npepub.agent.tool;
 
-import ru.npepub.di.api.C2PComponent;
-import ru.npepub.di.api.C2PInject;
+import jakarta.inject.Singleton;
+import jakarta.inject.Inject;
 import ru.npepub.dto.AgentStepResponse;
 
 import java.nio.file.Files;
@@ -11,10 +11,10 @@ import java.util.Map;
 /**
  * Replaces a unique matching code block inside an existing project file.
  */
-@C2PComponent
+@Singleton
 public class PatchFileTool implements AgentToolHandler {
 
-    @C2PInject
+    @Inject
     private ProjectPathGuard pathGuard;
 
     @Override

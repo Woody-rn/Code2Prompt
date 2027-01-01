@@ -3,8 +3,8 @@ package ru.npepub.agent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ru.npepub.agent.tool.AgentToolHandler;
-import ru.npepub.di.api.C2PComponent;
-import ru.npepub.di.api.C2PInject;
+import jakarta.inject.Singleton;
+import jakarta.inject.Inject;
 import ru.npepub.dto.AgentStepResponse;
 import ru.npepub.dto.AgentToolCall;
 
@@ -16,12 +16,12 @@ import java.util.Objects;
 /**
  * Dispatches incoming {@link AgentToolCall} commands to the matching {@link AgentToolHandler} implementation.
  */
-@C2PComponent
+@Singleton
 public class AgentToolExecutor {
 
     private static final Logger log = LoggerFactory.getLogger(AgentToolExecutor.class);
 
-    @C2PInject
+    @Inject
     private List<AgentToolHandler> handlers;
 
     /**

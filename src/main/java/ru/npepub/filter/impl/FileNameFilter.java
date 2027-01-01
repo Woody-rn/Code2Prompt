@@ -1,7 +1,7 @@
 package ru.npepub.filter.impl;
 
 import ru.npepub.config.FilterConfig;
-import ru.npepub.di.api.C2PComponent;
+import jakarta.inject.Singleton;
 import ru.npepub.exception.FilterMisuseException;
 import ru.npepub.filter.ConfigurableFilter;
 import ru.npepub.filter.FileFilter;
@@ -9,7 +9,7 @@ import ru.npepub.filter.FileFilter;
 import java.nio.file.Path;
 import java.util.Set;
 
-@C2PComponent
+@Singleton
 class FileNameFilter implements FileFilter, ConfigurableFilter {
 
     private Set<String> excludedFileNames = Set.of();

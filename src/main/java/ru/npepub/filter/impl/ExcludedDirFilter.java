@@ -1,7 +1,7 @@
 package ru.npepub.filter.impl;
 
 import ru.npepub.config.FilterConfig;
-import ru.npepub.di.api.C2PComponent;
+import jakarta.inject.Singleton;
 import ru.npepub.filter.ConfigurableFilter;
 import ru.npepub.filter.DirectoryFilter;
 
@@ -21,7 +21,7 @@ import java.util.Set;
  * {@code module-b/build/}, etc. This is intentional: it matches typical
  * Gradle/Maven layouts.</p>
  */
-@C2PComponent
+@Singleton
 class ExcludedDirFilter implements DirectoryFilter, ConfigurableFilter {
 
     private Set<String> excludedDirs = Set.of();

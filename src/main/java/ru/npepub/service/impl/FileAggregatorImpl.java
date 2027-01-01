@@ -2,7 +2,7 @@ package ru.npepub.service.impl;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ru.npepub.di.api.C2PComponent;
+import jakarta.inject.Singleton;
 import ru.npepub.model.Chunk;
 import ru.npepub.model.FileInfo;
 import ru.npepub.service.FileAggregator;
@@ -14,7 +14,7 @@ import java.util.List;
  * Packs whole files into chunks respecting the symbol limit.
  * Never splits a single file across multiple chunks.
  */
-@C2PComponent
+@Singleton
 class FileAggregatorImpl implements FileAggregator {
 
     private static final Logger log = LoggerFactory.getLogger(FileAggregatorImpl.class);
