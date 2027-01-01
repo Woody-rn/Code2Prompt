@@ -1,10 +1,12 @@
+import { ChatSettings } from '../types';
+import { HumanSimulator } from '../utils/HumanSimulator';
 import { ChatAdapter } from './ChatAdapter';
 
 export abstract class BaseChatAdapter implements ChatAdapter {
     abstract readonly platformName: string;
 
     abstract getInput(): HTMLElement | null;
-    abstract clickSend(): boolean;
+    abstract clickSend(): Promise<boolean>;
 
     isInputEmpty(el: HTMLElement): boolean {
         if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) {
@@ -58,10 +60,9 @@ export abstract class BaseChatAdapter implements ChatAdapter {
         if (files.length === 0) return false;
 
         const root = this.findComposerRoot();
-        let fileInput = root.querySelector<HTMLInputElement>('input[type="file"]');
-        if (!fileInput) {
-            fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
-        }
+        const fileInput =
+            root.querySelector<HTMLInputElement>('input[type="file"]') ||
+            document.querySelector<HTMLInputElement>('input[type="file"]');
 
         if (fileInput) {
             const dt = new DataTransfer();
@@ -76,15 +77,23 @@ export abstract class BaseChatAdapter implements ChatAdapter {
             const dt = new DataTransfer();
             files.forEach((f) => dt.items.add(f));
             inputEl.focus();
-            const pasteEvent = new ClipboardEvent('paste', {
-                bubbles: true,
-                cancelable: true,
-                clipboardData: dt
-            });
-            inputEl.dispatchEvent(pasteEvent);
+            inputEl.dispatchEvent(
+                new ClipboardEvent('paste', {
+                    bubbles: true,
+                    cancelable: true,
+                    clipboardData: dt
+                })
+            );
             return true;
         }
 
         return false;
+    }
+
+    async attachAndSend(files: File[], settings: ChatSettings): Promise<boolean> {
+        const attached = await this.attachFiles(files);
+        if (!attached) return false;
+        await HumanSimulator.randomPause(settings.minHumanDelayMs, settings.maxHumanDelayMs);
+        return this.clickSend();
     }
 }

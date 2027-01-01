@@ -22,17 +22,17 @@ public interface ContextServer {
      * @param projectInfo project metadata
      * @throws Exception if server startup fails
      */
-    public void start(int port, List<Path> files, ProjectInfo projectInfo) throws Exception;
+    void start(int port, List<Path> files, ProjectInfo projectInfo, Path sourceDir) throws Exception;
 
     /**
      * Stops the server gracefully.
      */
-    public void stop();
+    void stop();
 
     /**
      * @return true if the server is currently running
      */
-    public boolean isRunning();
+    boolean isRunning();
 
     /** Updates prompt config on the fly. */
     void updatePrompt(PromptConfig promptConfig);

@@ -30,9 +30,9 @@ class HttpsContextServer implements ContextServer {
     private HttpsServer server;
 
     @Override
-    public void start(int port, List<Path> files, ProjectInfo projectInfo) throws Exception {
+    public void start(int port, List<Path> files, ProjectInfo projectInfo, Path sourceDir) throws Exception {
         PromptConfig promptConfig = configPort.load().prompt();
-        requestHandler.updateContext(files, projectInfo, promptConfig);
+        requestHandler.updateContext(files, projectInfo, promptConfig, sourceDir);
 
         var sslContext = certificateManager.createSSLContext();
         server = serverFactory.createServer(port, sslContext);

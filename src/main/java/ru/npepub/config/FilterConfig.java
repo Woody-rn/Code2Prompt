@@ -13,7 +13,7 @@ public record FilterConfig(
     public static FilterConfig defaults() {
         return new FilterConfig(
                 Set.of(".git/", ".gradle/", ".idea/", "build/", "target/",
-                        "out/", "dist/", ".mvn/"),
+                        "out/", "dist/", ".mvn/", "node_modules/"),
                 Set.of(".env", ".env.local", ".env.production",
                         "credentials.json", "secrets.yaml", "secrets.yml",
                         "key.pem", "id_rsa", "id_ed25519"),

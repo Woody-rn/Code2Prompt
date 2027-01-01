@@ -17,15 +17,23 @@ export interface AttachableFile {
 export interface ChatSettings {
     partPrefixTemplate: string;
     finalPartTemplate: string;
-    autoSendDelayMs: number;
+    minHumanDelayMs: number;
+    maxHumanDelayMs: number;
+    uploadFallbackTimeoutMs: number;
+    sendRetryIntervalMs: number;
+    maxSendRetries: number;
     maxAgentSteps: number;
 }
 
 export const DEFAULT_CHAT_SETTINGS: ChatSettings = {
     partPrefixTemplate: '[ЧАСТЬ {part}/{total}] НЕ ОТВЕЧАЙ. Только подтверди: "Принята часть {part}/{total}".',
     finalPartTemplate: '[ЧАСТЬ {part}/{total}] Это последняя часть. Можешь отвечать.',
-    autoSendDelayMs: 600,
-    maxAgentSteps: 5
+    minHumanDelayMs: 650,
+    maxHumanDelayMs: 1450,
+    uploadFallbackTimeoutMs: 4500,
+    sendRetryIntervalMs: 500,
+    maxSendRetries: 6,
+    maxAgentSteps: 8
 };
 
 export interface AgentStepRequest {
